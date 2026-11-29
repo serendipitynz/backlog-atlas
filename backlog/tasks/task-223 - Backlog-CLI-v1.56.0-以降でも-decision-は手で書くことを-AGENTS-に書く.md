@@ -1,10 +1,10 @@
 ---
 id: TASK-223
 title: Backlog CLI v1.56.0 以降でも decision は手で書くことを AGENTS に書く
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-29 04:41'
-updated_date: '2026-11-29 04:42'
+updated_date: '2026-11-29 04:53'
 labels:
   - 'kind:chore'
 milestone: m-5
