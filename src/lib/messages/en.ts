@@ -56,6 +56,10 @@ export const EN: Catalog = {
     reservedMarkerLine: (what: string, line: number, quoted: string) =>
       `Line ${line} of ${what}, "${quoted}", has the form of a Backlog section delimiter and ` +
       "cannot be saved. Indent it with a space to save it as text",
+    reservedMarkerFirstLine: (what: string, line: number, quoted: string) =>
+      `Line ${line} of ${what}, "${quoted}", has the form of a Backlog section delimiter and ` +
+      "cannot be saved. The first line of a body is saved without its indentation, so put another " +
+      "line before it",
     labelWord: "label",
     tagWord: "tag",
   },

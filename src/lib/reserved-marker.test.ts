@@ -96,18 +96,24 @@ const describeMilestone = (text: string) =>
  * value is one line, Atlas builds it, or it lands in a file whose body the read layer does not parse.
  */
 type Classification =
-  | { kind: "gated"; refuse: (text: string) => string | null }
+  | { kind: "gated"; refuse: (text: string) => string | null; trimsFirstLine: boolean }
   | { kind: "notBody"; note: string };
 
 const SINGLE_LINE = "1 行の値。本文の区切りの中に入らない";
 
 const OPTIONS: Record<string, Classification> = {
-  "task create --description": { kind: "gated", refuse: createDescription },
-  "task edit --description": { kind: "gated", refuse: editDescription },
-  "task edit --plan": { kind: "gated", refuse: editPlan },
-  "task edit --notes": { kind: "gated", refuse: editNotes },
-  "task edit --append-notes": { kind: "gated", refuse: appendNotes },
-  "milestone add --description": { kind: "gated", refuse: addMilestoneDescription },
+  // `trimsFirstLine` is measured, on v1.54.0 and v1.57.4: every task body option writes ` <!-- X -->`
+  // as its first line without the space, and `milestone add -d` keeps it.
+  "task create --description": { kind: "gated", refuse: createDescription, trimsFirstLine: true },
+  "task edit --description": { kind: "gated", refuse: editDescription, trimsFirstLine: true },
+  "task edit --plan": { kind: "gated", refuse: editPlan, trimsFirstLine: true },
+  "task edit --notes": { kind: "gated", refuse: editNotes, trimsFirstLine: true },
+  "task edit --append-notes": { kind: "gated", refuse: appendNotes, trimsFirstLine: true },
+  "milestone add --description": {
+    kind: "gated",
+    refuse: addMilestoneDescription,
+    trimsFirstLine: false,
+  },
   "task create --ac": {
     kind: "notBody",
     note: "項目は 1 行で読まれる。改行を含む項目は区切り行の有無によらず読み取り層が縮退させる（別件）",
@@ -150,7 +156,7 @@ const OPTIONS: Record<string, Classification> = {
 };
 
 const GATED = Object.entries(OPTIONS).flatMap(([pair, how]) =>
-  how.kind === "gated" ? [[pair, how.refuse] as const] : [],
+  how.kind === "gated" ? [[pair, how.refuse, how.trimsFirstLine] as const] : [],
 );
 
 describe("予約マーカー行の判定 (TASK-211)", () => {
@@ -176,7 +182,7 @@ describe("本文を運ぶオプションと関門の対 (TASK-211)", () => {
     expect(GATED).toHaveLength(6);
   });
 
-  for (const [pair, refuse] of GATED) {
+  for (const [pair, refuse, trimsFirstLine] of GATED) {
     it(`${pair} へ渡る経路は、7 族の BEGIN・END のどれを含む本文も拒み、その行番号を理由に載せる`, () => {
       for (const line of MARKER_LINES) {
         const reason = refuse(body(line));
@@ -191,13 +197,36 @@ describe("本文を運ぶオプションと関門の対 (TASK-211)", () => {
         expect(refuse(body(` ${line}`)), line).toBeNull();
       }
     });
+
+    it(`${pair} へ渡る経路は、本文の先頭の行を書き手が書く形で判定する`, () => {
+      for (const line of MARKER_LINES) {
+        for (const text of [` ${line}\nafter`, `\n\n\t${line}\nafter`]) {
+          const reason = refuse(text);
+          if (trimsFirstLine) {
+            // The writer drops the indentation, so the line arrives as a delimiter: refused, with
+            // the remedy that still works there.
+            expect(reason, JSON.stringify(text)).toContain("先頭の行");
+          } else {
+            expect(reason, JSON.stringify(text)).toBeNull();
+          }
+        }
+        // Unindented, the first line is a delimiter for every writer.
+        expect(refuse(`${line}\nafter`), line).not.toBeNull();
+      }
+    });
   }
 
   it("マイルストーン説明の更新（直接書き込み）も同じ行を拒む", () => {
     for (const line of MARKER_LINES) {
       expect(describeMilestone(body(line)), line).not.toBeNull();
       expect(describeMilestone(body(`\t${line}`)), line).toBeNull();
+      // `filled` trims the description (update.rs), so its first line is exposed as a task body's is.
+      expect(describeMilestone(` ${line}\nafter`), line).toContain("先頭の行");
     }
+  });
+
+  it("先頭の行の理由は、元の本文での行番号を名指す", () => {
+    expect(editNotes("\n\n <!-- DOD:END -->\nafter")).toContain("3 行目");
   });
 
   it("行末に空白のある区切り行も拒む — 読み取り層も CLI も境界として読むので", () => {

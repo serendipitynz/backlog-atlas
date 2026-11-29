@@ -67,15 +67,39 @@ export function isReservedMarkerLine(line: string): boolean {
 }
 
 /**
+ * Whitespace the writers take off the front of a body: the CLI trims every task body it is handed
+ * (`String.prototype.trim`), and the milestone direct write trims with Rust's `str::trim`. The union
+ * of the two sets, so that a line one of them would expose is judged as exposed — U+0085 is Rust's
+ * alone, U+FEFF JavaScript's alone.
+ */
+const LEADING_TRIM = /^[\s\u0085]+/;
+
+/**
  * The 保留理由 for `text` when one of its lines is a delimiter, else `null`. `what` names the field the
  * way its own screen does, since the sentence opens with it.
+ *
+ * `trimmed` says whether the writer trims the body before writing it — true for every task body
+ * (`task create` / `task edit`, measured on v1.54.0 and v1.57.4) and for the milestone direct write,
+ * false for `milestone add -d`, which keeps it. **Where it is true the first line that holds anything
+ * loses its indentation on the way into the file**, so an indented delimiter there arrives as a real
+ * one and is judged with the indentation removed — and the reason then asks for a line before it,
+ * since indenting cannot help that line.
  */
-export function reservedMarkerReason(what: string, text: string): string | null {
+export function reservedMarkerReason(
+  what: string,
+  text: string,
+  { trimmed }: { trimmed: boolean },
+): string | null {
   const lines = text.split("\n");
+  const first = trimmed ? lines.findIndex((line) => line.trim() !== "") : -1;
   for (const [index, line] of lines.entries()) {
-    const payload = delimiterPayload(line);
+    const exposed = index === first;
+    const payload = delimiterPayload(exposed ? line.replace(LEADING_TRIM, "") : line);
     if (payload !== null) {
-      return msg().field.reservedMarkerLine(what, index + 1, quoted(`${PREFIX}${payload}${SUFFIX}`));
+      const shown = quoted(`${PREFIX}${payload}${SUFFIX}`);
+      return exposed
+        ? msg().field.reservedMarkerFirstLine(what, index + 1, shown)
+        : msg().field.reservedMarkerLine(what, index + 1, shown);
     }
   }
   return null;

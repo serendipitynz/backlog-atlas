@@ -490,7 +490,7 @@ export function buildSave(session: EditSession): SavePlan {
         submitted.title = draft.title;
         break;
       case "description": {
-        const marker = reservedMarkerReason("Description", draft.description);
+        const marker = reservedMarkerReason("Description", draft.description, { trimmed: true });
         if (marker !== null) {
           return { state: "refused", reason: marker };
         }
@@ -524,7 +524,7 @@ export function buildSave(session: EditSession): SavePlan {
         break;
       }
       case "plan": {
-        const marker = reservedMarkerReason(msg().taskDetail.planHeading, draft.plan);
+        const marker = reservedMarkerReason(msg().taskDetail.planHeading, draft.plan, { trimmed: true });
         if (marker !== null) {
           return { state: "refused", reason: marker };
         }
@@ -535,7 +535,9 @@ export function buildSave(session: EditSession): SavePlan {
       case "notes": {
         // Gated on the text sent in either mode: an appended body lands inside the same NOTES block
         // as a replacing one, so a delimiter line breaks the file the same way.
-        const marker = reservedMarkerReason(msg().taskDetail.notesHeading, draft.notes);
+        const marker = reservedMarkerReason(msg().taskDetail.notesHeading, draft.notes, {
+          trimmed: true,
+        });
         if (marker !== null) {
           return { state: "refused", reason: marker };
         }

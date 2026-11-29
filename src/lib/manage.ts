@@ -195,7 +195,9 @@ export function buildTaskCreate(input: TaskCreateInput): IssuePlan {
     return { state: "blocked", reason: commaReason(msg().field.labelWord, badLabel) };
   }
 
-  const descriptionMarker = reservedMarkerReason("description", input.description);
+  const descriptionMarker = reservedMarkerReason("description", input.description, {
+    trimmed: true,
+  });
   if (descriptionMarker !== null) {
     return { state: "blocked", reason: descriptionMarker };
   }
@@ -493,7 +495,9 @@ export function buildMilestoneAdd(input: MilestoneAddInput): IssuePlan {
   if (name === "") {
     return { state: "blocked", reason: milestoneNameRequiredReason() };
   }
-  const descriptionMarker = reservedMarkerReason(msg().field.description, input.description);
+  const descriptionMarker = reservedMarkerReason(msg().field.description, input.description, {
+    trimmed: false,
+  });
   if (descriptionMarker !== null) {
     return { state: "blocked", reason: descriptionMarker };
   }
@@ -763,7 +767,7 @@ export function buildMilestoneDescribe(milestone: Milestone, description: string
   if (description.split("\n").some((line) => line.trimStart().startsWith("##"))) {
     return { state: "blocked", reason: milestoneDescriptionHeadingReason() };
   }
-  const marker = reservedMarkerReason(msg().field.description, description);
+  const marker = reservedMarkerReason(msg().field.description, description, { trimmed: true });
   if (marker !== null) {
     return { state: "blocked", reason: marker };
   }

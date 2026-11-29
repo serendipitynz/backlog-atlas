@@ -3057,6 +3057,21 @@ mod tests {
     }
 
     #[test]
+    fn the_write_takes_the_indentation_off_the_first_line_and_a_delimiter_there_degrades() {
+        // Why the reserved-marker gate judges a description's first line without its indentation
+        // (`src/lib/reserved-marker.ts`, PR #174 [P2]): the write trims, so an indented delimiter
+        // further down survives as text while the same line first becomes a real delimiter.
+        let parsed = |description: &str| {
+            let out = milestone_text_with_description(MILESTONE, description).unwrap();
+            let (_, body) = crate::read::parse::split_frontmatter(&out).unwrap();
+            crate::read::parse::parse_body(body).events
+        };
+        assert!(parsed("before\n <!-- DOD:END -->\nafter").is_empty());
+        assert!(!parsed(" <!-- DOD:END -->\nafter").is_empty());
+        assert!(!parsed("\n\n\t<!-- DOD:END -->\nafter").is_empty());
+    }
+
+    #[test]
     fn an_empty_description_leaves_the_heading_and_the_rest() {
         assert_eq!(
             milestone_text_with_description(MILESTONE, "").unwrap(),
