@@ -353,6 +353,24 @@ describe("buildMilestoneAdd", () => {
       milestoneNameRequiredReason(),
     );
   });
+
+  it("refuses a line starting with `##`, as the description update does", () => {
+    // `milestone add -d` writes the whole text (measured on v1.54.0, 2026-11-29), and the read
+    // layer then ends 説明の本文範囲 at that line — so the rest would be saved at creation and never
+    // shown, the same loss the update path is guarded against (TASK-219).
+    for (const description of ["## Notes", "Intro.\n\n## Notes\n- a", "  ## indented"]) {
+      expect(blockedReason(buildMilestoneAdd(milestoneInput({ description })))).toBe(
+        milestoneDescriptionHeadingReason(),
+      );
+    }
+  });
+
+  it("allows `#` and a mid-line `##` in the description at creation too", () => {
+    const description = "# Title\nsee C## for the rest";
+    expect(action(buildMilestoneAdd(milestoneInput({ description })))).toEqual([
+      { op: "milestoneAdd", name: "m-2", description },
+    ]);
+  });
 });
 
 // --- 改称・削除・アーカイブ (doc-9 §4.2, doc-10 §6) ---------------------------------------------
