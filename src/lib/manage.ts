@@ -39,7 +39,9 @@
  *   (doc-9 §5) — that one is a reason a *pressable* control was turned away.
  */
 
+import { acLineBreakReason } from "./ac-line-break";
 import { commaReason, firstWithComma } from "./comma";
+import { reservedMarkerReason } from "./reserved-marker";
 import { msg } from "./messages";
 import type { Availability } from "./availability";
 import { nothingToSaveReason, readinessAvailability } from "./edit";
@@ -194,6 +196,13 @@ export function buildTaskCreate(input: TaskCreateInput): IssuePlan {
     return { state: "blocked", reason: commaReason(msg().field.labelWord, badLabel) };
   }
 
+  const descriptionMarker = reservedMarkerReason("description", input.description, {
+    trimmed: true,
+  });
+  if (descriptionMarker !== null) {
+    return { state: "blocked", reason: descriptionMarker };
+  }
+
   const operation: Extract<UpdateOperation, { op: "taskCreate" }> = { op: "taskCreate", title };
   // Each optional field is *omitted* when unset rather than sent empty: an empty `--status` would
   // ask the CLI to set a status of "", where leaving it out is what makes `default_status` apply.
@@ -213,6 +222,10 @@ export function buildTaskCreate(input: TaskCreateInput): IssuePlan {
     operation.milestone = input.milestone;
   }
   const ac = cleaned(input.acceptanceCriteria);
+  const acLineBreak = acLineBreakReason(ac);
+  if (acLineBreak !== null) {
+    return { state: "blocked", reason: acLineBreak };
+  }
   if (ac.length > 0) {
     operation.acceptanceCriteria = ac;
   }
@@ -490,6 +503,12 @@ export function buildMilestoneAdd(input: MilestoneAddInput): IssuePlan {
   if (hasHeadingLine(input.description)) {
     return { state: "blocked", reason: milestoneDescriptionHeadingReason() };
   }
+  const descriptionMarker = reservedMarkerReason(msg().field.description, input.description, {
+    trimmed: false,
+  });
+  if (descriptionMarker !== null) {
+    return { state: "blocked", reason: descriptionMarker };
+  }
   const operation: Extract<UpdateOperation, { op: "milestoneAdd" }> = { op: "milestoneAdd", name };
   if (input.description.trim() !== "") {
     operation.description = input.description;
@@ -760,6 +779,10 @@ export function omitsSentence(reason: string): boolean {
 export function buildMilestoneDescribe(milestone: Milestone, description: string): IssuePlan {
   if (hasHeadingLine(description)) {
     return { state: "blocked", reason: milestoneDescriptionHeadingReason() };
+  }
+  const marker = reservedMarkerReason(msg().field.description, description, { trimmed: true });
+  if (marker !== null) {
+    return { state: "blocked", reason: marker };
   }
   if (description === (milestone.description ?? "")) {
     return { state: "blocked", reason: milestoneDescriptionUnchangedReason() };

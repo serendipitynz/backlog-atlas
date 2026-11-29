@@ -386,10 +386,16 @@
     busy = true;
     try {
       const outcome = await onapply(plan.action);
+      // A title save can rename the file (decision-52), so an applied save names the task where the
+      // re-read put it; every other outcome left the file where it was.
+      const operated =
+        outcome.state === "applied" && outcome.view !== null
+          ? { slug: outcome.view.task.project, sourcePath: outcome.view.task.sourcePath }
+          : target;
       // Whether the panel still holds the operated task's read. `saveState` and the session are about
       // what is on screen, so they are only touched while that is still true; the バージョン不整合 record is
-      // about the task and is always filed against `target`.
-      const stillOpen = task.sourcePath === target.sourcePath;
+      // about the task and is always filed against `operated`.
+      const stillOpen = task.sourcePath === operated.sourcePath;
       switch (outcome.state) {
         case "applied": {
           // 事後通知 (doc-9 §5): compared against the operated task's own re-read, which the outcome
@@ -407,7 +413,7 @@
           // recorded so it survives leaving this task (doc-9 §5, AC #4).
           onconflict(
             diverged.length === 0 ? null : { kind: "postWindow", fields: diverged },
-            target,
+            operated,
           );
           break;
         }
@@ -423,7 +429,7 @@
           }
           onconflict(
             { kind: "preUpdate", diverged: outcome.diverged, unread: outcome.unread },
-            target,
+            operated,
           );
           break;
         case "uncheckable":

@@ -53,6 +53,16 @@ export const EN: Catalog = {
     // reader is not typing this value and has nothing to retype — the comma is already on the task.
     commaValueNotRemovable: (what: string, quoted: string) =>
       `Atlas cannot remove the ${what} "${quoted}", which contains a comma`,
+    reservedMarkerLine: (what: string, line: number, quoted: string) =>
+      `Line ${line} of ${what}, "${quoted}", has the form of a Backlog section delimiter and ` +
+      "cannot be saved. Indent it with a space to save it as text",
+    reservedMarkerFirstLine: (what: string, line: number, quoted: string) =>
+      `Line ${line} of ${what}, "${quoted}", has the form of a Backlog section delimiter and ` +
+      "cannot be saved. The first line of a body is saved without its indentation, so put another " +
+      "line before it",
+    acLineBreak: (quoted: string) =>
+      `The acceptance criterion "${quoted}" contains a line break and cannot be saved. Write each ` +
+      "criterion on one line, and put separate items in separate criteria",
     labelWord: "label",
     tagWord: "tag",
   },
