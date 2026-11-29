@@ -1,10 +1,10 @@
 ---
 id: TASK-222
 title: docs 配下のフォルダに置いた文書を読み取り層が読まない
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-29 03:25'
-updated_date: '2026-11-29 03:33'
+updated_date: '2026-11-29 04:53'
 labels:
   - 'kind:bug'
 milestone: m-5
