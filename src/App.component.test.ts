@@ -716,6 +716,11 @@ describe("タイトル保存がファイルを改名したとき", () => {
     expect(host.querySelector(".detail-gone")).toBeNull();
     expect(host.querySelector('[aria-label="タスク詳細"] h2')?.textContent).toBe("新しい題");
     expect(host.querySelector('[aria-label="タスク詳細"] .field input[type="text"]')).toBeNull();
+    // The panel states this save's own result, which only the operated-path comparison lets it do:
+    // the session would end without it too, when the selection moves off the baseline's path.
+    expect(host.querySelector('[aria-label="タスク詳細"] .ok')?.textContent).toBe(
+      msg().taskDetail.saved,
+    );
   });
 
   it("事後通知は改名後のカードに付く", async () => {
@@ -724,6 +729,10 @@ describe("タイトル保存がファイルを改名したとき", () => {
 
     const card = byText(host, "button.card .title", "誰かが書いた題").closest("button.card")!;
     expect(card.querySelector(".inconsistent")).not.toBeNull();
+    // Stated as this save's 事後通知, not as a record left by an earlier visit.
+    expect(host.querySelector('[aria-label="タスク詳細"] .conflict .hint')?.textContent).toBe(
+      msg().taskDetail.postCheckNote,
+    );
   });
 });
 
