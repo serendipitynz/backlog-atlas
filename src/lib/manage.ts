@@ -40,6 +40,7 @@
  */
 
 import { commaReason, firstWithComma } from "./comma";
+import { reservedMarkerReason } from "./reserved-marker";
 import { msg } from "./messages";
 import type { Availability } from "./availability";
 import { nothingToSaveReason, readinessAvailability } from "./edit";
@@ -192,6 +193,11 @@ export function buildTaskCreate(input: TaskCreateInput): IssuePlan {
   const badLabel = firstWithComma(labels);
   if (badLabel !== undefined) {
     return { state: "blocked", reason: commaReason(msg().field.labelWord, badLabel) };
+  }
+
+  const descriptionMarker = reservedMarkerReason("description", input.description);
+  if (descriptionMarker !== null) {
+    return { state: "blocked", reason: descriptionMarker };
   }
 
   const operation: Extract<UpdateOperation, { op: "taskCreate" }> = { op: "taskCreate", title };
@@ -487,6 +493,10 @@ export function buildMilestoneAdd(input: MilestoneAddInput): IssuePlan {
   if (name === "") {
     return { state: "blocked", reason: milestoneNameRequiredReason() };
   }
+  const descriptionMarker = reservedMarkerReason(msg().field.description, input.description);
+  if (descriptionMarker !== null) {
+    return { state: "blocked", reason: descriptionMarker };
+  }
   const operation: Extract<UpdateOperation, { op: "milestoneAdd" }> = { op: "milestoneAdd", name };
   if (input.description.trim() !== "") {
     operation.description = input.description;
@@ -752,6 +762,10 @@ export function omitsSentence(reason: string): boolean {
 export function buildMilestoneDescribe(milestone: Milestone, description: string): IssuePlan {
   if (description.split("\n").some((line) => line.trimStart().startsWith("##"))) {
     return { state: "blocked", reason: milestoneDescriptionHeadingReason() };
+  }
+  const marker = reservedMarkerReason(msg().field.description, description);
+  if (marker !== null) {
+    return { state: "blocked", reason: marker };
   }
   if (description === (milestone.description ?? "")) {
     return { state: "blocked", reason: milestoneDescriptionUnchangedReason() };

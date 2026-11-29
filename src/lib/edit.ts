@@ -59,6 +59,7 @@ import type {
 import type { Availability } from "./availability";
 import { AVAILABLE, withheld } from "./availability";
 import { commaReason, commaRemovalReason, firstWithComma } from "./comma";
+import { reservedMarkerReason } from "./reserved-marker";
 import { bodyLinkRefusalText, imageRefusalText, launchRefusalText } from "./failure";
 import { msg } from "./messages";
 import { refusalReport } from "./ledger";
@@ -488,10 +489,15 @@ export function buildSave(session: EditSession): SavePlan {
         edit.title = draft.title;
         submitted.title = draft.title;
         break;
-      case "description":
+      case "description": {
+        const marker = reservedMarkerReason("Description", draft.description);
+        if (marker !== null) {
+          return { state: "refused", reason: marker };
+        }
         edit.description = draft.description;
         submitted.description = draft.description;
         break;
+      }
       case "status":
         edit.status = draft.status;
         submitted.status = draft.status;
@@ -517,11 +523,22 @@ export function buildSave(session: EditSession): SavePlan {
         submitted.assignee = [...draft.assignee];
         break;
       }
-      case "plan":
+      case "plan": {
+        const marker = reservedMarkerReason(msg().taskDetail.planHeading, draft.plan);
+        if (marker !== null) {
+          return { state: "refused", reason: marker };
+        }
         edit.plan = draft.plan;
         submitted.plan = draft.plan;
         break;
-      case "notes":
+      }
+      case "notes": {
+        // Gated on the text sent in either mode: an appended body lands inside the same NOTES block
+        // as a replacing one, so a delimiter line breaks the file the same way.
+        const marker = reservedMarkerReason(msg().taskDetail.notesHeading, draft.notes);
+        if (marker !== null) {
+          return { state: "refused", reason: marker };
+        }
         if (draft.notesMode === "append") {
           edit.notes = { mode: "append", text: draft.notes };
         } else {
@@ -529,6 +546,7 @@ export function buildSave(session: EditSession): SavePlan {
           submitted.notes = draft.notes;
         }
         break;
+      }
       case "labels": {
         const { add: addLabels, remove: removeLabels } = labelDelta(
           session.baseline.task.labels,
