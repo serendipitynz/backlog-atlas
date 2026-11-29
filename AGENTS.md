@@ -18,11 +18,11 @@ start implementing — resolve the contradiction first.
   edit the managed Markdown files directly **wherever the CLI has a sub-command
   for the value.** Going through the CLI is what keeps a written file readable by
   Backlog and by Atlas; a hand edit can leave one that neither reads. **Two values
-  have no such sub-command — a decision's body and a milestone's description — and
-  those are written by editing the file**, within the range the two bullets below
-  fix. **The owner decided the milestone half on 2026-09-06**; until then this rule
+  are written by editing the file instead — a decision's body, which the owner keeps
+  hand-written, and a milestone's description, which has no such sub-command** — within
+  the range the two bullets below fix. **The owner decided the milestone half on 2026-09-06**; until then this rule
   bound an agent without exception and only the product wrote that range.
-- **A decision is outside that list, because no CLI call can write one.**
+- **A decision is outside that list: its body is written by editing the file.**
   `backlog decision` has no `update`, its `edit` takes only `--status` and `--plain`, and
   `create`'s options are `<title>`, `-s/--status` and `--plain` — none of which carries a
   body, so a decision's body is unwritable through the CLI at creation as well as afterwards
@@ -39,6 +39,16 @@ start implementing — resolve the contradiction first.
   omission** — this one was confirmed, the milestone one was decided — and a later
   session that re-derives a third from silence would be making the move the last
   bullet here forbids.
+  **From v1.56.0 the CLI can write a decision's body, and decisions stay hand-written
+  all the same — the owner decided so on 2026-11-29** (TASK-223). `decision create` and
+  `decision edit` gained `--context`, `--decision`, `--alternatives` and `--consequences`
+  (decision-52 §4), so the reason above holds on v1.54.0, the measured base, and not on a
+  current CLI. **The rule no longer rests on that reason, so the options do not reopen
+  it**: a session that finds them and concludes the CLI now has a sub-command for the
+  value, and must therefore be used, is re-deriving a rule the owner has already decided.
+  What using them would change is recorded so that nobody has to find out: each of the
+  four writes its section between `<!-- SECTION:…:BEGIN -->` and `…:END -->` comments,
+  and Atlas's decision view draws those as text (measured on v1.57.4).
 - **A milestone's description — the one range written by the product and by an
   agent alike** (decision-21). `milestone` has no `update`/`edit` in v1.54.0 (measured
   2026-11-11), as in v1.50.1 and v1.51.0 before it (the latter measured 2026-09-06, where
