@@ -4,7 +4,7 @@ title: 予約マーカー行を含む本文の保存を、CLI に渡す前に拒
 status: In Review
 assignee: []
 created_date: '2026-10-11 19:31'
-updated_date: '2026-11-29 00:48'
+updated_date: '2026-11-29 00:55'
 labels:
   - 'kind:bug'
 milestone: m-5
@@ -67,4 +67,6 @@ AC の根拠:
 - マイルストーン作成フォームの説明には、説明の更新が持つ行頭 `##` の検査が無い。作成時に `##` 行を含めると、その行から先が画面に出ない。
 
 検査: pnpm test（1440 件）・pnpm run check・pnpm run lint・cargo fmt --check・cargo clippy --all-targets -D warnings・cargo test（490 件）がすべて通った。
+
+PR #174 レビュー 1 回目の [P2]（マイルストーン説明の直接書き込みが説明を trim するので、先頭行の行頭の空白が落ちて区切りになる）に対応した。実測すると CLI のタスク本文の 5 オプション（task create --description、task edit の --description・--plan・--notes・--append-notes）も本文を前後で trim して書く（v1.54.0・v1.57.4。前に空行だけを置いても同じ）。milestone add -d は空白を保つ。関門は、trim する書き手については本文の先頭の行を空白を落とした形で判定し、その行には『前に別の行を置く』回避を述べる。修正を外すと試験 7 件が落ちることを確かめた。検査: pnpm test 1447 件・cargo test 491 件ほか、すべて通過。
 <!-- SECTION:NOTES:END -->
