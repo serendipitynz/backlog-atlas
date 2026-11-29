@@ -4,7 +4,7 @@ title: 'マイルストーン作成でも、行頭が ## の行を含む説明�
 status: In Review
 assignee: []
 created_date: '2026-11-29 01:08'
-updated_date: '2026-11-29 01:12'
+updated_date: '2026-11-29 02:01'
 labels:
   - 'kind:bug'
 milestone: m-5
@@ -20,7 +20,7 @@ ordinal: 210700
 
 **実測 (2026-11-29、Backlog CLI v1.54.0)。** `milestone add "m-probe" -d $'Intro line.\n\n## Notes\n- after heading'` はエラーを出さず、`## Description` の下に `## Notes` 以降まで全文を書いた。同じルートを `read_project` で読むと、そのマイルストーンの `description` は `Some("Intro line.")` で、`## Notes` と `- after heading` は落ちた。
 
-TASK-211 の作業中に見つかった。予約マーカーとは関係の無い既存の穴なので、TASK-211 の PR から外して起票した。作成側に `milestoneDescriptionHeadingReason` を使う同じ検査を足し、doc-10 §6 の該当行が作成にも掛かることを書く。
+TASK-211 の作業中に見つかった。予約マーカーとは関係の無い、以前からある不具合なので、TASK-211 の PR から外して起票した。作成側に `milestoneDescriptionHeadingReason` を使う同じ検査を足し、doc-10 §6 の該当行が作成にも掛かることを書く。
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
