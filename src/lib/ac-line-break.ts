@@ -1,12 +1,4 @@
-/**
- * 受入条件の改行の関門 (TASK-220, doc-5 §3.1): an Acceptance Criterion Atlas passes to `--ac` may not
- * hold a line break.
- *
- * **The set is CR and LF, judged on the value as sent.** It is the union of the two readers: the read
- * layer splits the AC block on LF, so a criterion carrying one degrades the task, and v1.57.4 refuses
- * either character anywhere in the raw value, ends included (measured 2026-11-29). Judging a trimmed
- * value would let `"x\n"` through to a refusal on that CLI.
- */
+/** 受入条件の改行の関門 (TASK-220). doc-5 §3.1 */
 
 import { msg } from "./messages";
 
