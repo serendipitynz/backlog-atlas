@@ -86,6 +86,13 @@ impl ScanDir {
         }
     }
 
+    /// True when files below subdirectories are read too. Only `docs`: `doc create -p` and
+    /// `doc update -p` place a document in a subdirectory of it, and the CLI reads it there at any
+    /// depth (doc-4 §2). The task directories keep their declared nesting instead (§3.4).
+    pub fn descends(self) -> bool {
+        self == ScanDir::Docs
+    }
+
     /// Storage state for a task found here (doc-4 §3.4). `None` on `ArchiveRoot` means
     /// *indeterminate*, not "unknown so assume active" — the file is outside the five
     /// recognized locations, so the read layer keeps it degraded rather than letting it into
@@ -108,7 +115,8 @@ pub trait ScanSource {
     /// caller turns an error into ルート読取不能 rather than a per-task degradation (doc-4 §5).
     fn read_config(&self) -> io::Result<String>;
 
-    /// Markdown files directly in `dir`, in a stable order. [`io::ErrorKind::NotFound`] means
+    /// Markdown files directly in `dir` — or, where [`ScanDir::descends`], at any depth below it —
+    /// in a stable order. [`io::ErrorKind::NotFound`] means
     /// the directory is absent, which the caller distinguishes from "present but empty":
     /// a missing `tasks/` is ルート読取不能, a missing `drafts/` is ordinary.
     fn list(&self, dir: ScanDir) -> io::Result<Vec<PathBuf>>;
@@ -150,18 +158,11 @@ impl ScanSource for WorkingTree {
 
     fn list(&self, dir: ScanDir) -> io::Result<Vec<PathBuf>> {
         let mut paths = Vec::new();
-        for entry in fs::read_dir(self.backlog_root.join(dir.rel_path()))? {
-            let entry = entry?;
-            // Directory entries are skipped rather than recursed: archive/ is walked through
-            // its declared nesting (ArchiveTasks/ArchiveDrafts), not flattened (doc-4 §3.4).
-            if !entry.file_type()?.is_file() {
-                continue;
-            }
-            let path = entry.path();
-            if path.extension().is_some_and(|e| e == "md") {
-                paths.push(path);
-            }
-        }
+        collect_markdown(
+            &self.backlog_root.join(dir.rel_path()),
+            dir.descends(),
+            &mut paths,
+        )?;
         // read_dir order is filesystem-dependent; sorting keeps the model reproducible so
         // tests and the UI see a stable task order.
         paths.sort();
@@ -177,4 +178,30 @@ impl ScanSource for WorkingTree {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
     }
+}
+
+/// Push the `.md` files in `dir` onto `paths`, descending into subdirectories when `descend`.
+///
+/// A non-descending directory skips its subdirectories: archive/ is walked through its declared
+/// nesting (ArchiveTasks/ArchiveDrafts), not flattened (doc-4 §3.4). A descending one skips every
+/// entry whose name starts with `.`, file or directory, because the CLI does not read those as
+/// documents (doc-4 §2). Symbolic links are skipped either way — `file_type` does not follow them, so
+/// a link to a directory cannot send the walk round a cycle.
+fn collect_markdown(dir: &Path, descend: bool, paths: &mut Vec<PathBuf>) -> io::Result<()> {
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        if descend && entry.file_name().to_string_lossy().starts_with('.') {
+            continue;
+        }
+        let file_type = entry.file_type()?;
+        let path = entry.path();
+        if file_type.is_dir() {
+            if descend {
+                collect_markdown(&path, true, paths)?;
+            }
+        } else if file_type.is_file() && path.extension().is_some_and(|e| e == "md") {
+            paths.push(path);
+        }
+    }
+    Ok(())
 }

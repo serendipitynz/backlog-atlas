@@ -3,7 +3,7 @@ id: doc-4
 title: Backlog ルートのドメインモデルと読み取り層 設計
 type: specification
 created_date: '2026-07-21 09:36'
-updated_date: '2026-11-29 00:39'
+updated_date: '2026-11-29 03:28'
 ---
 # Backlog ルートのドメインモデルと読み取り層 設計
 
@@ -30,7 +30,7 @@ TASK-5 の設計。用語は [doc-1](doc-1)・[doc-2](doc-2) に従い、本書�
 読み取り層は、台帳エントリ（TASK-4）が指す各 Backlog ルートを入力に、次の順で処理する。
 
 1. `config.yml` を解決し、status 定義・task_prefix・ディレクトリ構成を得る。
-2. ディレクトリ（tasks / archive / completed / drafts / milestones / docs / decisions）を走査する。cross-branch は扱わず、現在 checkout のファイルのみを対象とする（decision-2）。
+2. ディレクトリ（tasks / archive / completed / drafts / milestones / docs / decisions）を走査する。cross-branch は扱わず、現在 checkout のファイルのみを対象とする（decision-2）。**docs だけは、下位のフォルダをどの深さまでも辿る**（TASK-222）。`doc create -p` と `doc update -p` は文書を docs の下のフォルダに置き、CLI もそこにある文書を読むためである。名前が `.` で始まるファイルとフォルダは辿らない。CLI もそれを文書として読まない（実測）。ほかのディレクトリは下位のフォルダを辿らず、archive は 3.4 の実構造で辿る。
 3. 各ファイルの frontmatter（YAML）と `<!-- SECTION:… -->` 区切り本文を解析する。
 4. ドメインモデルの値を構築し、各タスクに走査元ルート由来のプロジェクト（TASK-4 の決定規則）と、走査元ディレクトリ由来のタスク保存区分（3.4）を付与する。
 
@@ -69,7 +69,7 @@ TASK-5 の設計。用語は [doc-1](doc-1)・[doc-2](doc-2) に従い、本書�
 
 - **設定（config）**: `config.yml` から status 定義・task_prefix・ディレクトリ構成等を写す。読み取り層全体の解決基点であり、タスク解析より先に構築する。config.yml に Backlog の版情報は無い（`config.yml`・`backlog config list` に版欄は無く、status 定義・task_prefix・date_format 等のみ、実測）。版に依存しない読み取りは 4 章による。
 - **マイルストーン**: `milestones/m-N` の frontmatter（id・title）と本文（Description）を写す。タスクの milestone 参照の解決先。
-- **文書**: `docs/doc-N` の frontmatter（id・title・type・tags・日付）と本文を写す。タスクの documentation 参照の解決先。
+- **文書**: `docs/` の下（下位のフォルダを含む、§2）にある `doc-N` の frontmatter（id・title・type・tags・日付）と本文を写す。タスクの documentation 参照の解決先。references のパスが docs の下位のフォルダを指すときも、ルート内の文書として解決する。
 - **意思決定**: `decisions/decision-N` の frontmatter（id・title・status・date）と本文を写す。タスクの references 値のうち `decision-N` の形を取るものの解決先。
 
 いずれも「1 プロジェクト（Backlog ルート）内で id により相互参照される」構造を保つ。
