@@ -1,10 +1,10 @@
 ---
 id: TASK-211
 title: 予約マーカー行を含む本文の保存を、CLI に渡す前に拒む
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-10-11 19:31'
-updated_date: '2026-11-29 00:59'
+updated_date: '2026-11-29 01:55'
 labels:
   - 'kind:bug'
 milestone: m-5
