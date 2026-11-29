@@ -1,10 +1,10 @@
 ---
 id: TASK-219
 title: 'マイルストーン作成でも、行頭が ## の行を含む説明を拒む'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-29 01:08'
-updated_date: '2026-11-29 02:01'
+updated_date: '2026-11-29 03:17'
 labels:
   - 'kind:bug'
 milestone: m-5
