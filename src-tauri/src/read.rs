@@ -719,9 +719,15 @@ fn in_root_reference_id(raw: &str, root_dir_name: Option<&str>) -> Option<String
         return Some(normalize_document_ref(raw));
     };
     let dir = dir.replace('\\', "/");
+    let dir = root_dir_name
+        .and_then(|root| dir.strip_prefix(&format!("{root}/")))
+        .unwrap_or(&dir);
     let managed = ScanDir::ALL.iter().any(|d| {
         dir == d.rel_path()
-            || root_dir_name.is_some_and(|root| dir == format!("{root}/{}", d.rel_path()))
+            || (d.descends()
+                && dir
+                    .strip_prefix(d.rel_path())
+                    .is_some_and(|rest| rest.starts_with('/')))
     });
     managed.then(|| normalize_document_ref(name))
 }
@@ -2043,6 +2049,29 @@ updated_date: '2026-07-22 12:25'\n\
     }
 
     #[test]
+    fn a_reference_into_a_docs_subdirectory_is_decidable() {
+        // `doc create -p` puts a document below `docs/` (doc-4 §2), so a path there is in the root.
+        // A task directory does not descend, and `vendor/…` is still outside.
+        let text = "---\nid: TASK-1\ntitle: t\nstatus: To Do\nreferences:\n  - backlog/docs/sub/doc-2 - here.md\n  - docs/a/b/doc-404 - gone.md\n  - tasks/sub/TASK-404 - x.md\n  - vendor/docs/sub/doc-404.md\n  - backlog/docsx/doc-404.md\n---\n";
+        let source = MemorySource::new()
+            .file(ScanDir::Tasks, "task-1 - a.md", text)
+            .file(
+                ScanDir::Docs,
+                "sub/doc-2 - here.md",
+                "---\nid: doc-2\ntitle: here\n---\n",
+            );
+        let model = read(&source);
+        let dangling: Vec<String> = events(only_task(&model))
+            .iter()
+            .filter_map(|e| match e {
+                DegradeEvent::DanglingReference { target, .. } => Some(target.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(dangling, ["docs/a/b/doc-404 - gone.md"]);
+    }
+
+    #[test]
     fn a_managed_path_is_still_decidable() {
         // The in-root shape must keep working — this is the case the round-1 fix was for.
         let text = "---\nid: TASK-1\ntitle: t\nstatus: To Do\nreferences:\n  - backlog/docs/doc-404 - gone.md\n---\n";
@@ -2169,6 +2198,35 @@ updated_date: '2026-07-22 12:25'\n\
         );
         assert!(model.tasks[0].source_path.is_absolute());
         assert_eq!(model.document("doc-1").unwrap().title, "d");
+    }
+
+    #[test]
+    fn documents_below_docs_are_read_at_any_depth_except_hidden_ones() {
+        // The CLI's own reading, measured on v1.54.0 and v1.57.4 (doc-4 §2): every `.md` below
+        // `docs/` at any depth, except an entry whose name starts with `.`.
+        let doc = |id: &str| format!("---\nid: {id}\ntitle: {id}\n---\n");
+        let temp = TempDir::new();
+        temp.write("config.yml", CONFIG);
+        temp.write("tasks/task-1 - a.md", &task_file("TASK-1", "To Do"));
+        temp.write(
+            "tasks/sub/task-9 - nested.md",
+            &task_file("TASK-9", "To Do"),
+        );
+        temp.write("docs/doc-1 - flat.md", &doc("doc-1"));
+        temp.write("docs/sub/doc-2 - one.md", &doc("doc-2"));
+        temp.write("docs/a/b/doc-3 - two.md", &doc("doc-3"));
+        temp.write("docs/sub/notes.md", "no frontmatter\n");
+        temp.write("docs/.hidden/doc-70 - h.md", &doc("doc-70"));
+        temp.write("docs/.doc-71 - dot.md", &doc("doc-71"));
+        temp.write("docs/sub/.doc-72 - dot.md", &doc("doc-72"));
+
+        let model = read_project("atlas", &WorkingTree::new(&temp.path)).unwrap();
+        let ids: Vec<&str> = model.documents.iter().map(|d| d.id.as_str()).collect();
+        assert_eq!(ids, ["doc-1", "doc-2", "doc-3"]);
+        // A non-document file found there is reported, as one directly in `docs/` would be.
+        assert!(unmapped(&model, "notes.md").is_some());
+        // Task directories keep their declared nesting: nothing below `tasks/` is read.
+        assert_eq!(model.tasks.len(), 1);
     }
 
     #[test]
