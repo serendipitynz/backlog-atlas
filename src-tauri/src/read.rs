@@ -727,9 +727,17 @@ fn in_root_reference_id(raw: &str, root_dir_name: Option<&str>) -> Option<String
             || (d.descends()
                 && dir
                     .strip_prefix(d.rel_path())
-                    .is_some_and(|rest| rest.starts_with('/')))
+                    .and_then(|rest| rest.strip_prefix('/'))
+                    .is_some_and(names_a_subdirectory))
     });
     managed.then(|| normalize_document_ref(name))
+}
+
+/// Whether `rest` is a path of plain directory names. A `.` or `..` segment could climb back out of
+/// the directory it is under, so a path carrying one is not counted as inside it.
+fn names_a_subdirectory(rest: &str) -> bool {
+    rest.split('/')
+        .all(|segment| !segment.is_empty() && segment != "." && segment != "..")
 }
 
 /// `C:\…` / `C:/…` — a Windows absolute path.
@@ -2051,8 +2059,9 @@ updated_date: '2026-07-22 12:25'\n\
     #[test]
     fn a_reference_into_a_docs_subdirectory_is_decidable() {
         // `doc create -p` puts a document below `docs/` (doc-4 §2), so a path there is in the root.
-        // A task directory does not descend, and `vendor/…` is still outside.
-        let text = "---\nid: TASK-1\ntitle: t\nstatus: To Do\nreferences:\n  - backlog/docs/sub/doc-2 - here.md\n  - docs/a/b/doc-404 - gone.md\n  - tasks/sub/TASK-404 - x.md\n  - vendor/docs/sub/doc-404.md\n  - backlog/docsx/doc-404.md\n---\n";
+        // A task directory does not descend, `vendor/…` is still outside, and a `..` segment could
+        // climb back out of `docs/` (review round 1 [P2]), so a path carrying one stays undecidable.
+        let text = "---\nid: TASK-1\ntitle: t\nstatus: To Do\nreferences:\n  - backlog/docs/sub/doc-2 - here.md\n  - docs/a/b/doc-404 - gone.md\n  - tasks/sub/TASK-404 - x.md\n  - vendor/docs/sub/doc-404.md\n  - backlog/docsx/doc-404.md\n  - backlog/docs/../../notes/doc-404.md\n  - docs\\sub\\..\\..\\..\\notes\\doc-404.md\n  - docs/./doc-404.md\n---\n";
         let source = MemorySource::new()
             .file(ScanDir::Tasks, "task-1 - a.md", text)
             .file(
