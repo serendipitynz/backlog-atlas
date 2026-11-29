@@ -1,10 +1,10 @@
 ---
 id: TASK-220
 title: 改行を含む Acceptance Criterion の保存を、CLI に渡す前に拒む
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-29 01:12'
-updated_date: '2026-11-29 01:16'
+updated_date: '2026-11-29 01:57'
 labels:
   - 'kind:bug'
 milestone: m-5
