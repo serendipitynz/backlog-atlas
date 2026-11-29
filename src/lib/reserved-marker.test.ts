@@ -214,6 +214,19 @@ describe("本文を運ぶオプションと関門の対 (TASK-211)", () => {
         expect(refuse(`${line}\nafter`), line).not.toBeNull();
       }
     });
+
+    it(`${pair} へ渡る経路は、本文の両端を書き手と同じ空白の集合で落としてから判定する`, () => {
+      // U+0085 is not JavaScript whitespace, but Rust's `str::trim` removes it; a line-by-line JS
+      // reading let both of these through (PR #174, second round).
+      for (const text of ["\u0085\n <!-- DOD:END -->", "before\n<!-- DOD:END -->\u0085"]) {
+        const reason = refuse(text);
+        if (trimsFirstLine) {
+          expect(reason, JSON.stringify(text)).toContain("2 行目");
+        } else {
+          expect(reason, JSON.stringify(text)).toBeNull();
+        }
+      }
+    });
   }
 
   it("マイルストーン説明の更新（直接書き込み）も同じ行を拒む", () => {
@@ -223,6 +236,8 @@ describe("本文を運ぶオプションと関門の対 (TASK-211)", () => {
       // `filled` trims the description (update.rs), so its first line is exposed as a task body's is.
       expect(describeMilestone(` ${line}\nafter`), line).toContain("先頭の行");
     }
+    expect(describeMilestone("\u0085\n <!-- DOD:END -->")).toContain("2 行目");
+    expect(describeMilestone("before\n<!-- DOD:END -->\u0085")).toContain("2 行目");
   });
 
   it("先頭の行の理由は、元の本文での行番号を名指す", () => {

@@ -67,12 +67,14 @@ export function isReservedMarkerLine(line: string): boolean {
 }
 
 /**
- * Whitespace the writers take off the front of a body: the CLI trims every task body it is handed
+ * Whitespace the writers take off both ends of a body: the CLI trims every task body it is handed
  * (`String.prototype.trim`), and the milestone direct write trims with Rust's `str::trim`. The union
- * of the two sets, so that a line one of them would expose is judged as exposed — U+0085 is Rust's
- * alone, U+FEFF JavaScript's alone.
+ * of the two sets, so that a line either writer would expose is judged as exposed — U+0085 is Rust's
+ * alone, U+FEFF JavaScript's alone (PR #174 [P2], twice).
  */
-const LEADING_TRIM = /^[\s\u0085]+/;
+const BODY_EDGE = "[\\s\\u0085]*";
+const LEADING_EDGE = new RegExp(`^${BODY_EDGE}`);
+const TRAILING_EDGE = new RegExp(`${BODY_EDGE}$`);
 
 /**
  * The 保留理由 for `text` when one of its lines is a delimiter, else `null`. `what` names the field the
@@ -80,26 +82,33 @@ const LEADING_TRIM = /^[\s\u0085]+/;
  *
  * `trimmed` says whether the writer trims the body before writing it — true for every task body
  * (`task create` / `task edit`, measured on v1.54.0 and v1.57.4) and for the milestone direct write,
- * false for `milestone add -d`, which keeps it. **Where it is true the first line that holds anything
- * loses its indentation on the way into the file**, so an indented delimiter there arrives as a real
- * one and is judged with the indentation removed — and the reason then asks for a line before it,
- * since indenting cannot help that line.
+ * false for `milestone add -d`, which keeps it. **Where it is true, the lines judged are the ones the
+ * file will hold**: the body is trimmed at both ends first, so a first line loses its indentation and
+ * a last line its trailing whitespace exactly as they would on the way in. Line numbers still count
+ * from the text the reader typed. A delimiter on the first remaining line gets the reason that asks
+ * for a line before it, since indenting cannot help there.
  */
 export function reservedMarkerReason(
   what: string,
   text: string,
   { trimmed }: { trimmed: boolean },
 ): string | null {
-  const lines = text.split("\n");
-  const first = trimmed ? lines.findIndex((line) => line.trim() !== "") : -1;
-  for (const [index, line] of lines.entries()) {
-    const exposed = index === first;
-    const payload = delimiterPayload(exposed ? line.replace(LEADING_TRIM, "") : line);
+  let stored = text;
+  let skippedLines = 0;
+  if (trimmed) {
+    const leading = (LEADING_EDGE.exec(text) ?? [""])[0];
+    const rest = text.slice(leading.length);
+    stored = rest.slice(0, rest.length - (TRAILING_EDGE.exec(rest) ?? [""])[0].length);
+    skippedLines = leading.split("\n").length - 1;
+  }
+  for (const [index, line] of stored.split("\n").entries()) {
+    const payload = delimiterPayload(line);
     if (payload !== null) {
       const shown = quoted(`${PREFIX}${payload}${SUFFIX}`);
-      return exposed
-        ? msg().field.reservedMarkerFirstLine(what, index + 1, shown)
-        : msg().field.reservedMarkerLine(what, index + 1, shown);
+      const number = skippedLines + index + 1;
+      return trimmed && index === 0
+        ? msg().field.reservedMarkerFirstLine(what, number, shown)
+        : msg().field.reservedMarkerLine(what, number, shown);
     }
   }
   return null;

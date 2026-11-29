@@ -3069,6 +3069,10 @@ mod tests {
         assert!(parsed("before\n <!-- DOD:END -->\nafter").is_empty());
         assert!(!parsed(" <!-- DOD:END -->\nafter").is_empty());
         assert!(!parsed("\n\n\t<!-- DOD:END -->\nafter").is_empty());
+        // `str::trim` also takes U+0085, which JavaScript does not count as whitespace — so the
+        // gate trims by the union of the two sets (PR #174, second round).
+        assert!(!parsed("\u{85}\n <!-- DOD:END -->").is_empty());
+        assert!(!parsed("before\n<!-- DOD:END -->\u{85}").is_empty());
     }
 
     #[test]
