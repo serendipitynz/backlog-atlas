@@ -287,10 +287,26 @@ fn is_heading(line: &str, name: &str) -> bool {
 
 /// The marker payload of a comment line, e.g. `SECTION:NOTES:BEGIN` for
 /// `<!-- SECTION:NOTES:BEGIN -->`. `None` for any ordinary line.
+///
+/// **Only trailing whitespace is forgiven, and the comment's own spacing is exact** — the rule the
+/// CLI reads by from v1.51.0 on (decision-48 §6, measured 2026-11-29 on v1.51.0 through v1.57.4).
+/// A line indented by even one space is body text to the CLI, and its refusal message tells the
+/// writer to indent for exactly that reason; trimming both ends here, as this did until TASK-211,
+/// read such a line as a boundary and degraded a task the CLI reads whole. The reserved-marker gate
+/// (`src/lib/reserved-marker.ts`) refuses exactly the lines this and [`parse_marker`] accept, and
+/// `src/lib/reserved-marker-lines.json` is the sample both test suites hold to the same answer.
 fn marker(line: &str) -> Option<&str> {
-    let trimmed = line.trim();
-    let inner = trimmed.strip_prefix("<!--")?.strip_suffix("-->")?;
-    Some(inner.trim())
+    line.trim_end_matches(is_ecmascript_whitespace)
+        .strip_prefix("<!-- ")?
+        .strip_suffix(" -->")
+}
+
+/// The set JavaScript's `trimEnd` removes, which is what the CLI trims a line by. It is Unicode
+/// `White_Space` less U+0085 and plus U+FEFF — measured on v1.54.0 and v1.57.4 by ending a boundary
+/// line with each, where `char::is_whitespace` alone would read a NEL-terminated line as a boundary
+/// the CLI keeps as text.
+fn is_ecmascript_whitespace(c: char) -> bool {
+    c == '\u{feff}' || (c.is_whitespace() && c != '\u{85}')
 }
 
 /// What the parser is currently collecting.
@@ -830,6 +846,61 @@ fn join_trimmed(lines: &[String]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The sample the frontend's gate is held to as well (`reserved-marker.test.ts`). One file read by
+    /// both suites is what keeps the two implementations of "which line is a delimiter" from drifting
+    /// apart while each still passes its own tests.
+    #[test]
+    fn delimiter_lines_match_the_shared_sample() {
+        #[derive(serde::Deserialize)]
+        struct Case {
+            line: String,
+            delimiter: bool,
+        }
+        let cases: Vec<Case> =
+            serde_json::from_str(include_str!("../../../src/lib/reserved-marker-lines.json"))
+                .unwrap();
+        assert!(cases.len() > 30);
+        let wrong: Vec<(String, bool)> = cases
+            .iter()
+            .filter(|case| marker(&case.line).and_then(parse_marker).is_some() != case.delimiter)
+            .map(|case| (case.line.escape_debug().to_string(), case.delimiter))
+            .collect();
+        assert!(wrong.is_empty(), "{wrong:?}");
+    }
+
+    #[test]
+    fn an_indented_delimiter_line_is_body_text_as_the_cli_reads_it() {
+        // `task edit --notes` on v1.54.0 with this body writes the line verbatim, and its own `task
+        // view` reads the notes whole (measured 2026-11-29). Until TASK-211 this degraded the task.
+        let body = "## Implementation Notes\n\n<!-- SECTION:NOTES:BEGIN -->\nbefore\n <!-- SECTION:NOTES:END -->\n\tafter <!-- DOD:BEGIN -->\n\t<!-- DOD:BEGIN -->\n<!--AC:END-->\n<!-- SECTION:NOTES:END -->\n";
+        let parsed = parse_body(body);
+        assert!(parsed.events.is_empty(), "{:?}", parsed.events);
+        assert_eq!(
+            parsed.implementation_notes.as_deref(),
+            Some(
+                "before\n <!-- SECTION:NOTES:END -->\n\tafter <!-- DOD:BEGIN -->\n\t<!-- DOD:BEGIN -->\n<!--AC:END-->"
+            )
+        );
+    }
+
+    #[test]
+    fn a_delimiter_line_with_trailing_whitespace_still_closes_its_block() {
+        // The CLI takes trailing whitespace off before it compares, so a hand-edited END with a space
+        // after it is still the end of the section to both readers.
+        let body = "<!-- SECTION:PLAN:BEGIN -->\nstep\n<!-- SECTION:PLAN:END -->\u{3000}\n";
+        let parsed = parse_body(body);
+        assert!(parsed.events.is_empty(), "{:?}", parsed.events);
+        assert_eq!(parsed.implementation_plan.as_deref(), Some("step"));
+    }
+
+    #[test]
+    fn a_reserved_marker_line_inside_another_section_degrades_the_task() {
+        // What the gate exists to prevent: 18 of the 21 field × family pairs are written by the CLI
+        // (v1.51.0 onwards refuse only a field's own delimiters), and each reads back as 想定外スキーマ.
+        let body = "<!-- SECTION:NOTES:BEGIN -->\nbefore\n<!-- DOD:END -->\nafter\n<!-- SECTION:NOTES:END -->\n";
+        assert!(!parse_body(body).events.is_empty());
+    }
 
     #[test]
     fn splits_a_frontmatter_block() {

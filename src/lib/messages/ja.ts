@@ -67,6 +67,23 @@ export const ja = {
      */
     commaValueNotRemovable: (what: string, quoted: string) =>
       `カンマを含む${what}「${quoted}」は Atlas からは削除できません`,
+    /**
+     * Why a body holding a 予約マーカー行 cannot be saved (`reserved-marker.ts`). The line number says
+     * where, because the line looks like ordinary text to a reader who has not met the form; the
+     * remedy is stated because there is exactly one and it is what both readers agree on — an
+     * indented line is body text to the CLI and to Atlas alike.
+     */
+    reservedMarkerLine: (what: string, line: number, quoted: string) =>
+      `${what}の ${line} 行目「${quoted}」は Backlog の区切りの行と同じ形なので保存できません。` +
+      "行頭に空白を入れると本文として保存できます",
+    /**
+     * The same refusal for the first line that holds anything, where the writer trims the body. The
+     * indentation the sentence above offers is removed on the way into the file, so the remedy that
+     * works there is a line before it.
+     */
+    reservedMarkerFirstLine: (what: string, line: number, quoted: string) =>
+      `${what}の ${line} 行目「${quoted}」は Backlog の区切りの行と同じ形なので保存できません。` +
+      "本文の先頭の行は行頭の空白が取り除かれて保存されるので、その前に別の行を置いてください",
     /** 入力欄の名として使う語, for the fields whose name is only ever a word in a sentence. */
     labelWord: "ラベル",
     tagWord: "タグ",
