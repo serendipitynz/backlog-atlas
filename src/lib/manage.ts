@@ -39,6 +39,7 @@
  *   (doc-9 §5) — that one is a reason a *pressable* control was turned away.
  */
 
+import { acLineBreakReason } from "./ac-line-break";
 import { commaReason, firstWithComma } from "./comma";
 import { reservedMarkerReason } from "./reserved-marker";
 import { msg } from "./messages";
@@ -221,6 +222,10 @@ export function buildTaskCreate(input: TaskCreateInput): IssuePlan {
     operation.milestone = input.milestone;
   }
   const ac = cleaned(input.acceptanceCriteria);
+  const acLineBreak = acLineBreakReason(ac);
+  if (acLineBreak !== null) {
+    return { state: "blocked", reason: acLineBreak };
+  }
   if (ac.length > 0) {
     operation.acceptanceCriteria = ac;
   }

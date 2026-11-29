@@ -58,6 +58,7 @@ import type {
 } from "./wire";
 import type { Availability } from "./availability";
 import { AVAILABLE, withheld } from "./availability";
+import { acLineBreakReason } from "./ac-line-break";
 import { commaReason, commaRemovalReason, firstWithComma } from "./comma";
 import { reservedMarkerReason } from "./reserved-marker";
 import { bodyLinkRefusalText, imageRefusalText, launchRefusalText } from "./failure";
@@ -607,7 +608,13 @@ export function buildSave(session: EditSession): SavePlan {
         submitted.references = [...draft.references];
         break;
       }
-      case "ac":
+      case "ac": {
+        const lineBreak = acLineBreakReason(
+          draft.ac.mode === "delta" ? draft.ac.delta.add : draft.ac.items.map((item) => item.text),
+        );
+        if (lineBreak !== null) {
+          return { state: "refused", reason: lineBreak };
+        }
         if (draft.ac.mode === "delta") {
           edit.ac = { mode: "delta", ...acDeltaForCli(draft.ac.delta, session.baseline) };
         } else {
@@ -619,6 +626,7 @@ export function buildSave(session: EditSession): SavePlan {
           submitted.ac = draft.ac.items.map((item) => item.text);
         }
         break;
+      }
     }
   }
 

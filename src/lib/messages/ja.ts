@@ -84,6 +84,10 @@ export const ja = {
     reservedMarkerFirstLine: (what: string, line: number, quoted: string) =>
       `${what}の ${line} 行目「${quoted}」は Backlog の区切りの行と同じ形なので保存できません。` +
       "本文の先頭の行は行頭の空白が取り除かれて保存されるので、その前に別の行を置いてください",
+    /** `ac-line-break.ts`. doc-11 §5 */
+    acLineBreak: (quoted: string) =>
+      `Acceptance Criterion「${quoted}」は改行を含むので保存できません。` +
+      "1 件は 1 行で書き、分けたい内容は別の項目にしてください",
     /** 入力欄の名として使う語, for the fields whose name is only ever a word in a sentence. */
     labelWord: "ラベル",
     tagWord: "タグ",

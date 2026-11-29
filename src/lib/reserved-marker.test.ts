@@ -116,11 +116,11 @@ const OPTIONS: Record<string, Classification> = {
   },
   "task create --ac": {
     kind: "notBody",
-    note: "項目は 1 行で読まれる。改行を含む項目は区切り行の有無によらず読み取り層が縮退させる（別件）",
+    note: "項目は 1 行で書かれる。改行を含む項目は ac-line-break.ts の関門が拒む（TASK-220）",
   },
   "task edit --ac": {
     kind: "notBody",
-    note: "項目は 1 行で読まれる。改行を含む項目は区切り行の有無によらず読み取り層が縮退させる（別件）",
+    note: "項目は 1 行で書かれる。改行を含む項目は ac-line-break.ts の関門が拒む（TASK-220）",
   },
   "task edit --title": { kind: "notBody", note: "frontmatter の 1 値" },
   "doc update --title": { kind: "notBody", note: "frontmatter の 1 値" },
