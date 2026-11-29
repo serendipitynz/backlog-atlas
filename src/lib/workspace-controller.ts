@@ -21,12 +21,45 @@ import type {
   ProjectLoad,
   ProjectSnapshot,
   TaskView,
+  UpdateOperation,
 } from "./wire";
 
 /** Where one task is named for a lookup: 解析不能 has no id (doc-4 §5), so the path is the key. */
 export interface TaskRef {
   slug: string;
   sourcePath: string;
+}
+
+/**
+ * The task an applied action was issued for, as the re-read has it, or `null` when the read no longer
+ * yields it. The id is a fallback for a title save only, because from Backlog CLI v1.56.0 that save
+ * renames the file; decision-52 §1 says why the fallback goes no wider.
+ */
+export function operatedTask(
+  tasks: readonly TaskView[],
+  ref: TaskRef,
+  action: readonly UpdateOperation[],
+): TaskView | null {
+  const atPath = tasks.find((view) => view.task.sourcePath === ref.sourcePath);
+  if (atPath !== undefined) {
+    return atPath;
+  }
+  const retitled = action.find(
+    (operation): operation is Extract<UpdateOperation, { op: "taskEdit" }> =>
+      operation.op === "taskEdit" && operation.edit.title !== undefined,
+  );
+  if (retitled === undefined) {
+    return null;
+  }
+  const folder = folderOf(ref.sourcePath);
+  const candidates = tasks.filter(
+    (view) => view.task.id === retitled.taskId && folderOf(view.task.sourcePath) === folder,
+  );
+  return candidates.length === 1 ? candidates[0] : null;
+}
+
+function folderOf(path: string): string {
+  return path.slice(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")));
 }
 
 export interface WorkspaceState {
@@ -143,6 +176,8 @@ export interface WorkspaceController {
   tasksOf: (slug: string) => TaskView[];
   /** One task as the current read of its root has it, or `null` when that read does not yield the file. */
   viewAt: (ref: TaskRef) => TaskView | null;
+  /** [`operatedTask`] over the current read of `ref`'s root. */
+  operatedView: (ref: TaskRef, action: readonly UpdateOperation[]) => TaskView | null;
   /** One root's 列の作成時 status 候補 as the current read has them; empty for a row that is not loaded. */
   candidatesOf: (slug: string) => ColumnCreateStatuses[];
   /** One root's snapshot when the current read yields one, else `null`. */
@@ -268,6 +303,9 @@ export function createWorkspaceController(
     tasksOf,
     viewAt(ref: TaskRef): TaskView | null {
       return tasksOf(ref.slug).find((view) => view.task.sourcePath === ref.sourcePath) ?? null;
+    },
+    operatedView(ref: TaskRef, action: readonly UpdateOperation[]): TaskView | null {
+      return operatedTask(tasksOf(ref.slug), ref, action);
     },
     candidatesOf(slug: string): ColumnCreateStatuses[] {
       const load = state.loadBySlug[slug];

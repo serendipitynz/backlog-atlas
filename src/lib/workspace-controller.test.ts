@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { loaded, snapshot, taskView, unreadable } from "./fixtures";
-import { createWorkspaceController, initialWorkspaceState } from "./workspace-controller";
-import type { CommandError, ProjectLoad, ProjectSnapshot } from "./wire";
+import {
+  createWorkspaceController,
+  initialWorkspaceState,
+  operatedTask,
+} from "./workspace-controller";
+import type { CommandError, ProjectLoad, ProjectSnapshot, UpdateOperation } from "./wire";
 
 /**
  * A controller over a fake boundary. Every call is recorded, and each one can be made to reject, so the
@@ -285,5 +289,68 @@ describe("行の取得と手放し", () => {
       h.controller.viewAt({ slug: "atlas", sourcePath: "/atlas/backlog/tasks/task-1.md" })?.task.id,
     ).toBe("TASK-1");
     expect(h.controller.viewAt({ slug: "atlas", sourcePath: "/atlas/nope.md" })).toBeNull();
+  });
+});
+
+/**
+ * decision-52: from Backlog CLI v1.56.0 a title save renames the task's file, so the path the save was
+ * issued against is gone from a re-read that still holds the task.
+ */
+describe("operatedTask", () => {
+  const OLD = "/atlas/backlog/tasks/task-1 - Old-title.md";
+  const NEW = "/atlas/backlog/tasks/task-1 - New-title.md";
+  const ref = { slug: "atlas", sourcePath: OLD };
+  const retitle: UpdateOperation[] = [
+    { op: "taskEdit", taskId: "TASK-1", edit: { title: "New title" } },
+  ];
+
+  it("パスで引けるうちはパスで引く", () => {
+    const atPath = taskView({ id: "TASK-1", sourcePath: OLD });
+    const elsewhere = taskView({ id: "TASK-1", sourcePath: NEW });
+
+    expect(operatedTask([elsewhere, atPath], ref, retitle)).toBe(atPath);
+  });
+
+  it("タイトルを書いた保存で消えたパスは、同じフォルダの同じ id へ引き直す", () => {
+    const renamed = taskView({ id: "TASK-1", sourcePath: NEW });
+    const other = taskView({ id: "TASK-2", sourcePath: "/atlas/backlog/tasks/task-2 - Other.md" });
+
+    expect(operatedTask([other, renamed], ref, retitle)).toBe(renamed);
+  });
+
+  it("Windows の区切りでも同じフォルダとして読む", () => {
+    const winRef = { slug: "atlas", sourcePath: "C:\\atlas\\backlog\\tasks\\task-1 - Old-title.md" };
+    const renamed = taskView({
+      id: "TASK-1",
+      sourcePath: "C:\\atlas\\backlog\\tasks\\task-1 - New-title.md",
+    });
+
+    expect(operatedTask([renamed], winRef, retitle)).toBe(renamed);
+  });
+
+  it("タイトルを書かない操作では id へ引き直さない", () => {
+    const moved = taskView({ id: "TASK-1", sourcePath: NEW });
+    const rebody: UpdateOperation[] = [
+      { op: "taskEdit", taskId: "TASK-1", edit: { description: "body" } },
+    ];
+
+    expect(operatedTask([moved], ref, rebody)).toBeNull();
+  });
+
+  it("別のフォルダにある同じ id は引かない", () => {
+    const archived = taskView({
+      id: "TASK-1",
+      storageState: "archive",
+      sourcePath: "/atlas/backlog/archive/tasks/task-1 - New-title.md",
+    });
+
+    expect(operatedTask([archived], ref, retitle)).toBeNull();
+  });
+
+  it("同じフォルダに同じ id が 2 件あれば、どちらも選ばない", () => {
+    const one = taskView({ id: "TASK-1", sourcePath: NEW });
+    const two = taskView({ id: "TASK-1", sourcePath: "/atlas/backlog/tasks/task-1 - Copy.md" });
+
+    expect(operatedTask([one, two], ref, retitle)).toBeNull();
   });
 });
