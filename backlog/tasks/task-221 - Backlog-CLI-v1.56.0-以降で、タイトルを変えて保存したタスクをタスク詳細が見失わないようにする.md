@@ -1,10 +1,10 @@
 ---
 id: TASK-221
 title: Backlog CLI v1.56.0 以降で、タイトルを変えて保存したタスクをタスク詳細が見失わないようにする
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-29 01:52'
-updated_date: '2026-11-29 02:00'
+updated_date: '2026-11-29 02:02'
 labels:
   - 'kind:bug'
 milestone: m-5
