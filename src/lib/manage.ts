@@ -500,6 +500,9 @@ export function buildMilestoneAdd(input: MilestoneAddInput): IssuePlan {
   if (name === "") {
     return { state: "blocked", reason: milestoneNameRequiredReason() };
   }
+  if (hasHeadingLine(input.description)) {
+    return { state: "blocked", reason: milestoneDescriptionHeadingReason() };
+  }
   const descriptionMarker = reservedMarkerReason(msg().field.description, input.description, {
     trimmed: false,
   });
@@ -696,6 +699,11 @@ export function milestoneDescriptionHeadingReason(): string {
   return msg().projectDetail.descriptionHeading;
 }
 
+/** Whether a line would end 説明の本文範囲 when read back — `description_span`'s closing rule. */
+function hasHeadingLine(description: string): boolean {
+  return description.split("\n").some((line) => line.trimStart().startsWith("##"));
+}
+
 /** A description whose text is unchanged has nothing to issue — the same 触っていない判定 the
  * document update form makes (doc-10 §5). */
 export function milestoneDescriptionUnchangedReason(): string {
@@ -769,7 +777,7 @@ export function omitsSentence(reason: string): boolean {
  * title.
  */
 export function buildMilestoneDescribe(milestone: Milestone, description: string): IssuePlan {
-  if (description.split("\n").some((line) => line.trimStart().startsWith("##"))) {
+  if (hasHeadingLine(description)) {
     return { state: "blocked", reason: milestoneDescriptionHeadingReason() };
   }
   const marker = reservedMarkerReason(msg().field.description, description, { trimmed: true });
