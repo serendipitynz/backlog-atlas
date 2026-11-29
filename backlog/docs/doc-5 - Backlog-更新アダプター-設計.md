@@ -3,7 +3,7 @@ id: doc-5
 title: Backlog 更新アダプター 設計
 type: specification
 created_date: '2026-07-21 10:05'
-updated_date: '2026-11-29 01:15'
+updated_date: '2026-11-29 01:58'
 ---
 # Backlog 更新アダプター 設計
 
@@ -38,7 +38,7 @@ TASK-9 の設計。用語は [doc-1](doc-1)・[doc-2](doc-2) に従い、本書�
 | 更新操作 | サブコマンド | 主な引数（配列要素） |
 |---|---|---|
 | タスク作成 | `task create` | `<title>`、`-d <description>`、`-s <status>`、`-l <labels>`、`--priority <p>`、`-m <milestone>`、`--ac <criteria>`（複数可）、`-a <assignees>`（**カンマ区切りの集合として読む**。3.5 の版差記録まで作成側は分割せず、編集側とだけ読み方が違った）、`--plan <text>`、`--notes <text>`、`--ref <reference>`（複数可）、`--depends-on <taskIds>` |
-| タスク編集（内容） | `task edit` | `<taskId>`、`-t <title>`、`-d <description>`、`--priority <p>`、`-m <milestone>` |
+| タスク編集（内容） | `task edit` | `<taskId>`、`-t <title>`、`-d <description>`、`--priority <p>`、`-m <milestone>`（`-t` は v1.56.0 からファイルを同じフォルダの中で新しい title の名前へ移す。保存の後は、再読込の結果からタスクを引き直す。版差記録 3.8、decision-52） |
 | タスク status 変更 | `task edit` | `<taskId>`、`-s <status>` |
 | ラベル増減 | `task edit` | `<taskId>`、`--add-label <labels>` / `--remove-label <labels>`（複数のラベルは 1 個のカンマ区切り値で渡す。フラグの繰り返しは版によって意味が違う、3.4） |
 | AC 増減・チェック | `task edit` | `<taskId>`、`--ac <text>` / `--remove-ac <index>` / `--check-ac <index>` / `--uncheck-ac <index>` |
@@ -186,6 +186,22 @@ v1.54.0 以降が新たに受け取るもののうち、Atlas が使わないも
 - **`decision edit`（v1.54.0）**: 書けるのは status だけで、本文を書く手段は今も無い。
 - **`--add-doc`・`--remove-doc`（v1.54.0）**: documentation の欄を書く更新操作を Atlas は持たない。
 - **`draft list --json`（v1.55.0）**: 本書の操作写像に読み取りサブコマンドは無い。
+
+### 3.8 v1.55.3 から v1.57.4 で変わった挙動（TASK-221 実測）
+
+3.7 と同じく、版の間で何が変わったかの記録で、どの項も実測基準版より新しい版の差である。2026-11-29 に、v1.55.3・v1.56.0・v1.57.4 を使い捨てのディレクトリへ並べて導入し、3.7 と同じ形で測った。今回は操作列に title の変更を足し、ファイルの中身に加えてファイル名の一覧も比べた。追随するかどうかの判断は decision-52 が持つ。
+
+- **Atlas が発行する 13 サブコマンド・36 オプションは 3 版すべてにあり、削除も改名も無い。**
+- **`task edit -t` がファイル名を変えるようになった（v1.56.0）。** タスクのファイルを、同じフォルダの中で新しい title から作った名前へ移す。id とほかの欄は変わらない。同じ title や、同じ名前になる title では移さない。v1.55.3 までは移さなかった。Atlas は保存の後に、まずパスで、見つからなければ同じフォルダの同じ id でタスクを引き直す（decision-52 §1）。`doc update --title`・`milestone rename`・`draft edit -t` は v1.55.3 でもファイル名を変え、3 版で違いは無い。
+- **改行を含む `--ac` が拒まれるようになった（v1.56.0）。** `Acceptance criteria must be a single line.` で始まる stderr と終了コード 1 で拒み、ファイルは変わらない。v1.55.3 は改行のまま書き、そのタスクは読み取り層で想定外スキーマになる。発行前に拒む扱いは TASK-220 が持つ。
+- **既存の記録を編集すると、日時の書式が書き換わる（v1.56.0、リリースノート）。** `'YYYY-MM-DD HH:MM'` を `'YYYY-MM-DDTHH:MM:SSZ'` にする。更新層の操作写像には影響しない。
+- **同じ文書か decision への書き込みが重なると、後の方が busy で失敗する（v1.57.2、リリースノート）。** アダプターは 5 章の CLI 失敗として扱う。
+- v1.56.0 と v1.57.4 は、操作列の結果がファイル名まで一致した。
+
+v1.56.0 以降が新たに受け取るもののうち、Atlas が使わないものと理由（判断は decision-52 §4）:
+
+- **`decision create`・`decision edit` の `--context`・`--decision`・`--alternatives`・`--consequences`、`decision edit` の `--title`・`--superseded-by`、`decision view`（v1.56.0）**: Atlas は decision を書かない。節オプションで書いた decision の本文には節境界コメントが入り、読み取り層はそれを本文として持つ。
+- **`browser --host`（v1.56.0）と `browser export`（v1.57.0）**: 本書の操作写像に browser は無い。
 
 ## 4. 作業ディレクトリと引数配列渡し
 

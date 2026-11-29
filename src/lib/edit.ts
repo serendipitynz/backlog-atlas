@@ -781,7 +781,8 @@ export function saveAvailability(
 export type ApplyOutcome =
   /**
    * `view` is the operated task as the post-update re-read has it — `null` when that read no longer
-   * yields the file (a 状態遷移 moves it, and an external delete would too). Carried here so the
+   * yields the file (a 状態遷移 moves it, and an external delete would too). Its `sourcePath` need not
+   * be the path the action was issued for: a title save renames the file (decision-52 §1). Carried here so the
    * 事後通知 comparison (doc-9 §5) is against the task the update was issued for, independently of
    * what the panel happens to be showing when the answer arrives: the selection can move during the
    * await, and comparing against another task — or skipping the comparison — would either invent a

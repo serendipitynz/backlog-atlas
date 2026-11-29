@@ -1244,7 +1244,17 @@
       // panel needs it to make doc-9 §5's 事後通知 comparison against the right task even when the
       // selection moved during the await — reading it off the panel's own `view` would compare the
       // submitted values against whatever is open instead.
-      return { state: "applied", view: workspace.viewAt(target) };
+      const operated = workspace.operatedView(target, action);
+      if (operated !== null && operated.task.sourcePath !== target.sourcePath) {
+        // A title save renamed the file (decision-52). Unlike a 状態遷移 it is the same task in the same
+        // place on the grid, so the selection follows it instead of closing; the record under the old
+        // key goes for the transition's reason, and the panel files this save's against the new one.
+        noteConflict(null, target);
+        if (selectedRef?.slug === slug && selectedRef.sourcePath === target.sourcePath) {
+          selectedRef = { slug, sourcePath: operated.task.sourcePath };
+        }
+      }
+      return { state: "applied", view: operated };
     } catch (error) {
       const commandError = asCommandError(error);
       // 照合不能 (doc-9 §4.2) is separated here rather than in the panel, so the panel never has to

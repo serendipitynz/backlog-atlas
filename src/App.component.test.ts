@@ -676,6 +676,68 @@ describe("タスク詳細の離脱と保存中状態", () => {
 
 // -------------------------------------------------------------------------------------------------
 
+/**
+ * decision-52: from Backlog CLI v1.56.0 a title save renames the task's file, so the re-read that comes
+ * back with the save no longer has a task at the path the shell holds the selection by.
+ */
+describe("タイトル保存がファイルを改名したとき", () => {
+  function renamedTo(title: string) {
+    return taskView({
+      id: "TASK-1",
+      title,
+      status: "In Progress",
+      column: "inProgress",
+      ordinal: 1000,
+      references: ["https://example.test/1"],
+      sourcePath: "backlog/tasks/task-1 - renamed.md",
+    });
+  }
+
+  async function saveTitle(title: string, reread: ReturnType<typeof taskView>): Promise<HTMLElement> {
+    const host = await startWith([loaded("atlas", [TASK, NEIGHBOUR])]);
+    answers.update = () =>
+      Promise.resolve({
+        state: "ran",
+        outcome: { state: "succeeded" },
+        project: snapshot("atlas", [reread, NEIGHBOUR]),
+      });
+    click(byText(host, "button.card .title", "最初の題").closest("button.card")!);
+    await settled();
+    click(byText(host, "button.primary", "編集"));
+    fill(only<HTMLInputElement>(host, '.field input[type="text"]'), title);
+    click(byText<HTMLButtonElement>(host, "button.primary", "保存"));
+    await settled();
+    return host;
+  }
+
+  it("詳細は同じタスクを開いたまま、新しいタイトルで編集セッションを終える", async () => {
+    const host = await saveTitle("新しい題", renamedTo("新しい題"));
+
+    expect(host.querySelector(".detail-gone")).toBeNull();
+    expect(host.querySelector('[aria-label="タスク詳細"] h2')?.textContent).toBe("新しい題");
+    expect(host.querySelector('[aria-label="タスク詳細"] .field input[type="text"]')).toBeNull();
+    // The panel states this save's own result, which only the operated-path comparison lets it do:
+    // the session would end without it too, when the selection moves off the baseline's path.
+    expect(host.querySelector('[aria-label="タスク詳細"] .ok')?.textContent).toBe(
+      msg().taskDetail.saved,
+    );
+  });
+
+  it("事後通知は改名後のカードに付く", async () => {
+    // The re-read carries a title other than the one submitted, which is doc-9 §5's 事後通知.
+    const host = await saveTitle("新しい題", renamedTo("誰かが書いた題"));
+
+    const card = byText(host, "button.card .title", "誰かが書いた題").closest("button.card")!;
+    expect(card.querySelector(".inconsistent")).not.toBeNull();
+    // Stated as this save's 事後通知, not as a record left by an earlier visit.
+    expect(host.querySelector('[aria-label="タスク詳細"] .conflict .hint')?.textContent).toBe(
+      msg().taskDetail.postCheckNote,
+    );
+  });
+});
+
+// -------------------------------------------------------------------------------------------------
+
 describe("モーダルの出口が同じ閉じる要求へ集まる", () => {
   /**
    * この層の × (doc-11 §7, TASK-76) — the one exit every モーダル has, whatever it holds. Found by its
