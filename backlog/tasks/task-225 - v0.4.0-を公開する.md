@@ -1,13 +1,13 @@
 ---
 id: TASK-225
 title: v0.4.0 を公開する
-status: In Review
+status: Done
 assignee: []
-created_date: '2026-11-30 11:13'
-updated_date: '2026-11-30 11:17'
+created_date: '2026-11-30T11:13:00Z'
+updated_date: '2026-11-30T22:51:12Z'
 labels:
   - release
-  - 'kind:chore'
+  - kind:chore
 milestone: m-5
 dependencies: []
 priority: high
@@ -30,10 +30,10 @@ m-5 の途中で v0.4.0 のタグを打ち、リリースを公開する。**手
 <!-- AC:BEGIN -->
 - [x] #1 README.md と README.ja.md を出荷するビルドと突き合わせてある (doc-13 §2。動作環境と Linux の下限・対応アーキテクチャ・Backlog CLI の最低バージョン要件・更新の届き方・できることの一覧)
 - [x] #2 m-5 の To Do を v0.4.0 公開後のマイルストーン m-6 へ移し、m-5 の説明を実際に出した範囲に合わせてある
-- [ ] #3 タグと package.json・src-tauri/tauri.conf.json・src-tauri/Cargo.toml・src-tauri/Cargo.lock の 4 ファイルの版が一致している
-- [ ] #4 リリースワークフローの 5 ジョブ (macOS・Linux x86_64・Linux arm64・Windows・下書き作成) がすべて success で終わっている
-- [ ] #5 ドラフトの資産が 3 プラットフォームぶん揃い、.app.tar.gz が載っていない
-- [ ] #6 ドラフトのリリースノートを読んだうえで、手で公開した
+- [x] #3 タグと package.json・src-tauri/tauri.conf.json・src-tauri/Cargo.toml・src-tauri/Cargo.lock の 4 ファイルの版が一致している
+- [x] #4 リリースワークフローの 5 ジョブ (macOS・Linux x86_64・Linux arm64・Windows・下書き作成) がすべて success で終わっている
+- [x] #5 ドラフトの資産が 3 プラットフォームぶん揃い、.app.tar.gz が載っていない
+- [x] #6 ドラフトのリリースノートを読んだうえで、手で公開した
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -69,4 +69,12 @@ m-5 の途中で v0.4.0 のタグを打ち、リリースを公開する。**手
 ## タグ以降に残るもの
 
 AC #3〜#6 はタグを打ってからである。
+
+## タグとドラフト (2026-12-01)
+
+- PR #182 のマージコミット 311508b に軽量タグ v0.4.0 を付けて push した (v0.2.0・v0.3.0 と同じ形)。タグと 4 ファイルの版はすべて 0.4.0 で一致。
+- リリースワークフロー (run 46528618268) は 5 ジョブとも success: build (macos-latest, universal)・build (ubuntu-24.04)・build (ubuntu-24.04-arm)・build (windows-latest)・create-release。
+- ドラフト「Backlog Atlas v0.4.0」の資産は 10 個: universal.dmg、x64_en-US.msi、x64-setup.exe、amd64/arm64 の .deb、x86_64/aarch64 の .rpm、amd64/aarch64 の .AppImage、THIRD-PARTY-LICENSES.txt。.app.tar.gz は載っていない。
+
+- 2026-12-01 (UTC 2026-11-30T22:50:50Z) にオーナーがドラフトのリリースノートを読んで手で公開した。
 <!-- SECTION:NOTES:END -->
