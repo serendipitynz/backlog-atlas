@@ -28,6 +28,7 @@ Ubuntu なら 24.04 以降）。
   から 1 つのタスクを開く。スキームは Atlas を導入すると関連付けられ（AppImage は起動のたびに自分で関連付ける）、
   リンクの形は `backlog/docs/` の doc-3 §8 が定めている。
 - References から Pull Request の URL を取り出し、タスク ID から Git コミットと Pull Request を引く。
+- いまの絞り込みに名前を付けて保存し、後から呼び出す（**保存したフィルタ要件**）。
 - Type を `kind:*` ラベルと frontmatter から導き、ラベルとは分けて表示する。
 - 文書とマイルストーンを一覧・編集する。
 - 決定事項（`backlog/decisions/`）を一覧・閲覧する。
@@ -89,7 +90,7 @@ Get-ChildItem "$(npm prefix -g)\node_modules\backlog.md\node_modules\backlog.md-
 
 ## 更新
 
-v0.3.0 は自分自身を更新しません。新しい版は
+v0.4.0 は自分自身を更新しません。新しい版は
 [Releases](https://github.com/serendipitynz/backlog-atlas/releases) で公開するので、取得して
 入れ替えてください。
 
