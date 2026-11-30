@@ -10,6 +10,7 @@
   import { collapsedCellLabel, priorityTally } from "../lib/card";
   import { messages } from "../lib/messages-context";
   import type { Snippet } from "svelte";
+  import { foldRow } from "../lib/motion";
   import type { VersionConflict } from "../lib/mark";
   import type { CardDensity, TaskView } from "../lib/wire";
 
@@ -57,6 +58,12 @@
     dragHeld: Availability;
     ondragstart: (view: TaskView) => void;
     ondragend: () => void;
+    /**
+     * Whether this cell's coming or going answers its row's 行折畳み being pressed (doc-11 §16.1). The
+     * cell is created on many other occasions — the grid mounting, a row being read — and none of them
+     * may play the fold.
+     */
+    foldMotion?: boolean;
   }
 
   let {
@@ -78,6 +85,7 @@
     dragHeld,
     ondragstart,
     ondragend,
+    foldMotion = false,
   }: Props = $props();
 
   /**
@@ -113,7 +121,11 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
+<!-- `|global` because the cells sit in an `{#each}` inside the row's `{#if}`: a local transition plays only
+     when its own block changes, and folding the row creates or removes the whole `{#each}` instead.
+     `foldMotion` is what keeps every other creation still. -->
 <div
+  transition:foldRow|global={{ enabled: foldMotion }}
   class="cell"
   class:unmapped
   class:collapsed

@@ -17,6 +17,7 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import type { Availability } from "./lib/availability";
   import { AVAILABLE, withheld } from "./lib/availability";
+  import { fade, foldBand, slideFromRight } from "./lib/motion";
   import FilterBar from "./components/FilterBar.svelte";
   import HeaderMenu from "./components/HeaderMenu.svelte";
   import Modal from "./components/Modal.svelte";
@@ -2179,8 +2180,14 @@
        there is no second place where a band's position could be decided; each band's own controls
        hang off its kind. -->
   {#each bands as band (band.kind)}
-    <div class="band" data-band={band.kind}>
-      <span class="band-text">{band.text}</span>
+    <!-- フェード with the height (doc-11 §16.1): a bar that only faded would hold its line for the
+         length of the fade and then drop everything below it at once. -->
+    <div class="band" data-band={band.kind} transition:foldBand>
+      <!-- ⑤'s sentence replaced while the bar stands is a new answer, and without this it would change
+           with nothing moving (doc-11 §16.1). In only: the old sentence has nowhere to fade out to. -->
+      {#key band.text}
+        <span class="band-text" in:fade>{band.text}</span>
+      {/key}
       {#if band.kind === "confirm"}
         <!-- 破棄前確認 (doc-8 §6.3): one band, one wording, for all five routes — キャンセル・閉じる・
              別タスクを開く・前後移動・詳細配置の切替. It stays above the grid area, so it is readable
@@ -2328,15 +2335,25 @@
       {/if}
 
       <!-- カードを選ぶとタスク詳細画面を開く (doc-7 §3, doc-8 §2). -->
-      {#if selectedRef !== null}
-        {#if settingsState.placement === "modal"}
+      <!-- The placement is tested outside the selection, not inside it: a transition plays only when its
+           own block changes, so each placement's motion (doc-11 §16.1) has to sit directly in the block
+           that opens and closes the panel. Switching placement remounts the panel without a motion. -->
+      {#if settingsState.placement === "modal"}
+        {#if selectedRef !== null}
           <!-- 中央モーダル: over the grid, which stays behind it (doc-8 §2.1). The layer covers the
                grid area only, so the 上部帯 — the 破棄前確認 among them (doc-8 §6.3) — stays visible
                and answerable while the modal is up. -->
-          <div class="modal-layer">{@render detailPanel()}</div>
-        {:else}
-          {@render detailPanel()}
+          <div class="modal-layer" transition:fade>{@render detailPanel()}</div>
         {/if}
+      {:else if settingsState.placement === "sidebar"}
+        {#if selectedRef !== null}
+          <!-- スライド: the slot widens from the right edge while the panel inside keeps its width. -->
+          <div class="side-slot" transition:slideFromRight>{@render detailPanel()}</div>
+        {/if}
+      {:else if selectedRef !== null}
+        <!-- 全面シングルビュー replaces the grid outright (doc-8 §2.1) — a screen changing, not a layer
+             coming — so it does not move (doc-11 §16.2). -->
+        {@render detailPanel()}
       {/if}
     </div>
   {/if}
@@ -2628,6 +2645,12 @@
     // The 中央モーダル's layer is positioned against this box rather than the viewport, which is what
     // keeps the フィルタ帯 and the 上部帯 outside it (doc-7 §5.3 の帯は隠さない).
     position: relative;
+  }
+
+  .side-slot {
+    display: flex;
+    flex: none;
+    min-height: 0;
   }
 
   .modal-layer {
