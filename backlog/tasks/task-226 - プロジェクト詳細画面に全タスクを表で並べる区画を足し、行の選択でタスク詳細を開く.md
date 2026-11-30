@@ -4,13 +4,13 @@ title: プロジェクト詳細画面に全タスクを表で並べる区画を�
 status: To Do
 assignee: []
 created_date: '2026-11-29 09:12'
-updated_date: '2026-11-29 09:12'
+updated_date: '2026-11-30 11:15'
 labels:
   - ui
   - project-detail
   - 'kind:feature'
   - 決定先行
-milestone: m-5
+milestone: m-6
 dependencies: []
 priority: medium
 ordinal: 210700

@@ -4,12 +4,12 @@ title: src/ のディレクトリ構成を決め、src/lib の 1 か所集中を
 status: To Do
 assignee: []
 created_date: '2026-08-22 10:31'
-updated_date: '2026-11-11 09:31'
+updated_date: '2026-11-30 11:15'
 labels:
   - maintainability
   - 'kind:refactor'
   - 決定先行
-milestone: m-5
+milestone: m-6
 dependencies:
   - TASK-106
 priority: low

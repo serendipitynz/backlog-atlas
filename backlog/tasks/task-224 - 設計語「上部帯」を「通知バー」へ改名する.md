@@ -4,10 +4,11 @@ title: 設計語「上部帯」を「通知バー」へ改名する
 status: To Do
 assignee: []
 created_date: '2026-11-30 11:09'
+updated_date: '2026-11-30 11:15'
 labels:
   - design-system
   - 'kind:chore'
-milestone: m-5
+milestone: m-6
 dependencies: []
 ordinal: 213700
 ---
