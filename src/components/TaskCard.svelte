@@ -42,6 +42,10 @@
     /** 発行中のカード (doc-7 §4.2): this card's `task edit -s` has not returned. It stays in its own
      * column while it waits — position is a function of the read result, not of the pending issue. */
     issuing: boolean;
+    /** 一時的な強調 (doc-11 §16.1): this card is where an issue that just went through put it. */
+    landed: boolean;
+    /** The 強調 has run its course; the shell holds the mark, so it is the shell that drops it. */
+    onlanded: () => void;
     ondragstart: (view: TaskView) => void;
     ondragend: () => void;
     onselect: (view: TaskView) => void;
@@ -56,6 +60,8 @@
     showRawStatus,
     dragHeld,
     issuing,
+    landed,
+    onlanded,
     ondragstart,
     ondragend,
     onselect,
@@ -129,11 +135,18 @@
   class="card"
   class:selected
   class:issuing
+  class:landed
   data-priority-edge={step}
   draggable={dragHeld.state === "ready" && view.task.id !== null}
   ondragstart={beginDrag}
   {ondragend}
   onclick={() => onselect(view)}
+  onanimationend={(event) => {
+    // Only the card's own 強調 ends it: `animationend` bubbles, and nothing inside may cut it short.
+    if (event.target === event.currentTarget && landed) {
+      onlanded();
+    }
+  }}
 >
   <span class="line">
     <span class="identity">{identity}</span>
@@ -252,6 +265,12 @@
       border-style: dashed;
       border-color: var(--line-strong);
       color: var(--muted);
+    }
+
+    // 一時的な強調 (doc-11 §16.1): the レーンヘッダ行's tint from `Swimlane.svelte`, drawn over this card's
+    // own face so it fades back to exactly the colour the card rests on.
+    &.landed {
+      animation: card-landed var(--motion-emphasis) var(--motion-ease) both;
     }
 
     // 優先度の縁 (decision-23): the 3px left edge TASK-77 freed, now saying priority instead of 族.
@@ -424,5 +443,15 @@
     border: 1px solid var(--line-strong);
     border-radius: 3px;
     color: var(--muted);
+  }
+
+  @keyframes card-landed {
+    from {
+      background-color: color-mix(in srgb, var(--info) 30%, var(--panel));
+    }
+
+    to {
+      background-color: var(--panel);
+    }
   }
 </style>

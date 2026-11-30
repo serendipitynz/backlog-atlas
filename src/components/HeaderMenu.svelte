@@ -25,6 +25,7 @@
   import { confirmMarkedLabel } from "../lib/edit";
   import { messages } from "../lib/messages-context";
   import Icon from "../lib/icons/Icon.svelte";
+  import { fade } from "../lib/motion";
 
   interface Props {
     items: MenuItem[];
@@ -121,6 +122,7 @@
      so a press inside is answered here even before any line has it. -->
 <div
   class="menu"
+  transition:fade
   role="dialog"
   aria-label={t().action.menu}
   tabindex="-1"
@@ -202,7 +204,7 @@
          見えず、押しても何も起きないように見えた (オーナーの `pnpm tauri dev` 目視。2026-08-25)。
          **jsdom はレイアウトを行わないので、DOM の有無を見る試験はこれを捕まえない。**
          親の行は一覧の先頭なので (decision-45 §2)、`top: 0` がその行の高さに一致する。 -->
-    <div class="submenu" role="group" aria-label={external.label}>
+    <div class="submenu" role="group" aria-label={external.label} transition:fade>
       {#if external.note !== null}
         <!-- 継続検出停止の註 (doc-8 §7)。**層ではなくここに出す** — 層は抑止できるので、抑止した
              利用者には doc-8 §7 の要件が満たされなくなる (decision-45 §9)。 -->

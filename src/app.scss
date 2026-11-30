@@ -306,6 +306,14 @@ $themes: (
   // 上げたのは パネルの見出し の側で、整形表示 は空いた 1 段へ入る (doc-11 §2.2・§14.1)。
   --text-3xl: 0.98rem;
 
+  // 動きのトークン (doc-11 §2.2・§16). Tokens less for sharing than for the route: 動きを減らす設定 works
+  // by the media query below overriding these, so a screen that spells its own duration or easing is a
+  // motion that query cannot reach (doc-11 §9). `lib/motion.ts` reads the same two for the transitions
+  // Svelte runs.
+  --motion-duration: 0.25s;
+  --motion-emphasis: 1.6s;
+  --motion-ease: ease-out;
+
   // 地の 1rem (doc-11 §2.2). 110% of the engine's default rather than a pixel count, so an OS text
   // size the user has raised still multiplies through — a `px` here would be Atlas overriding it.
   //
@@ -329,6 +337,18 @@ $themes: (
     @include theme-vars(map.get($themes, "atlas-dark"));
   }
 }
+
+// 動きを減らす設定 (doc-11 §16.5): the motion stops and the result stays readable. フェード・スライド・
+// 折畳みの伸縮 drop to nothing; `step-end` holds a 一時的な強調 and the コピー成功 colour still for their full
+// time and then cuts them at once. The 強調 keeps its time rather than going to 0s — a 着地 that scrolls nothing is
+// stated by that tint alone (doc-7 §2.3), and at 0s it would be gone the instant it was put on.
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration: 0s;
+    --motion-ease: step-end;
+  }
+}
+
 
 // 明示的に選ばれた 1 組 (decision-12: 利用者の選択が OS の明暗より優先される). Written as
 // `:root[data-theme=…]` rather than `[data-theme=…]` so the choice outranks the two rules above

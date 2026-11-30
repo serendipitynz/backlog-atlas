@@ -11,6 +11,7 @@ import {
   cellCount,
   CARD_ORDERS,
   CARD_ORDER_CHOICES,
+  cardDrawn,
   cardOrderLabel,
   DEFAULT_CARD_ORDER,
   cardComparator,
@@ -1055,5 +1056,41 @@ describe("レーンの図形", () => {
     expect([STEP_ICON.previous, STEP_ICON.next]).toEqual(["arrow-up", "arrow-down"]);
     expect(LANE_FIGURE.openProject).not.toBe(LANE_FIGURE.moveUp);
     expect(LANE_FIGURE.openProject).not.toBe(LANE_FIGURE.moveDown);
+  });
+});
+
+// 一時的な強調 on a card (doc-11 §16.1) is put only on a card the grid draws now. Each case removes one
+// condition from a card that is drawn, so a rule that forgot that condition goes red on its own line.
+describe("cardDrawn", () => {
+  const drawn = {
+    filter: DEFAULT_FILTER,
+    inconsistent: () => false,
+    hidden: [],
+    foldedRows: [],
+    collapsedColumns: [],
+  };
+  const card = taskView({ id: "TASK-3", project: "atlas", status: "In Progress", column: "inProgress" });
+
+  it("is true for a card in an open row and an open column that the filter keeps", () => {
+    expect(cardDrawn(card, drawn)).toBe(true);
+  });
+
+  it("is false for a card the filter takes away", () => {
+    expect(cardDrawn(card, { ...drawn, filter: { ...DEFAULT_FILTER, text: "nothing matches this" } })).toBe(false);
+  });
+
+  it("is false in a hidden row and in a folded row", () => {
+    expect(cardDrawn(card, { ...drawn, hidden: ["atlas"] })).toBe(false);
+    expect(cardDrawn(card, { ...drawn, foldedRows: ["atlas"] })).toBe(false);
+    // Another row's state does not reach it.
+    expect(cardDrawn(card, { ...drawn, hidden: ["other"], foldedRows: ["other"] })).toBe(true);
+  });
+
+  it("is false in a folded column, the 未分類列 included", () => {
+    expect(cardDrawn(card, { ...drawn, collapsedColumns: ["inProgress"] })).toBe(false);
+    expect(cardDrawn(card, { ...drawn, collapsedColumns: ["toDo"] })).toBe(true);
+    const unmapped = taskView({ id: "TASK-9", project: "atlas", status: "Blocked", column: null });
+    expect(cardDrawn(unmapped, drawn)).toBe(true);
+    expect(cardDrawn(unmapped, { ...drawn, collapsedColumns: ["unmapped"] })).toBe(false);
   });
 });

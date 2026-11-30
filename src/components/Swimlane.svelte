@@ -5,6 +5,7 @@
   // (doc-7 §2 プロジェクト横断の縦読み).
   import type { Availability } from "../lib/availability";
   import { AVAILABLE } from "../lib/availability";
+  import { tick } from "svelte";
   import LaneCell from "./LaneCell.svelte";
   import LaneCreate from "./LaneCreate.svelte";
   import Icon from "../lib/icons/Icon.svelte";
@@ -100,6 +101,9 @@
     dragHeld: Availability;
     /** 発行中のカード (doc-7 §4.2): the task file whose `task edit -s` has not returned. */
     issuingPath: string | null;
+    /** 一時的な強調 on a card (doc-11 §16.1): the task file an issue just put somewhere new. */
+    landedPath: string | null;
+    onlanded: () => void;
     ondragstart: (view: TaskView) => void;
     ondragend: () => void;
     ondropcard: (slug: string, column: StatusColumn) => void;
@@ -138,6 +142,8 @@
     dragSource,
     dragHeld,
     issuingPath,
+    landedPath,
+    onlanded,
     ondragstart,
     ondragend,
     ondropcard,
@@ -227,6 +233,20 @@
    * Cleared when the fade's animation ends, so the class does not sit on the row forever.
    */
   let landedSlug = $state<string | null>(null);
+
+  /**
+   * 折畳みの伸縮 (doc-11 §16.1), held only around a press. The row whose 行折畳み was just pressed, so its
+   * cells — and no other row's, and not this row's on any other occasion — grow or shrink.
+   */
+  let foldingRow = $state<string | null>(null);
+
+  /**
+   * Whether the grid's column template may move rather than snap. **Set by a 列折畳み press and cleared
+   * when that move ends**, rather than standing on the grid: the template also changes when the
+   * アプリ設定 restores the folds at startup and when the 未分類列 comes and goes, and neither of those
+   * answers a press (doc-11 §16).
+   */
+  let foldingColumns = $state(false);
 
   /**
    * The 列ヘッダ行's height as it is right now.
@@ -320,7 +340,10 @@
   // 列の幅. A folded column is a narrow band; the 未分類 column stays narrower than the four and last
   // (doc-7 §2.2). The band has to hold the column name at 0.7rem, which is what fixes it at 5rem.
   const OPEN_COLUMN = "minmax(13rem, 1fr)";
-  const FOLDED_COLUMN = "5rem";
+  // `minmax(5rem, 0fr)` lays out as a plain 5rem — a flexible maximum of 0fr takes none of the free
+  // space — but it has the open column's shape, and a template whose tracks differ in shape does not
+  // interpolate: written as `5rem`, the 折畳みの伸縮 (doc-11 §16.1) would snap instead of moving.
+  const FOLDED_COLUMN = "minmax(5rem, 0fr)";
   const UNMAPPED_COLUMN = "minmax(10rem, 0.7fr)";
 
   /**
@@ -346,8 +369,14 @@
 
 <div
   class="grid"
+  class:folding-columns={foldingColumns}
   style="--columns: {columnTemplate}; --lane-top: {headHeight}px"
   bind:this={grid}
+  ontransitionend={(event) => {
+    if (event.target === event.currentTarget && event.propertyName === "grid-template-columns") {
+      foldingColumns = false;
+    }
+  }}
 >
   <!-- 列ヘッダ 1 つ。正準ステータス列と 未分類区画 が同じものを描く (doc-7 §2.2): 列折畳みはどちらにも
        効くので、控えとその 4 つの aria 属性を 2 か所に書くと片方だけが後から変わりうる。`name` を別に
@@ -383,7 +412,12 @@
             ? t().swimlane.columnUnfoldHint
             : t().swimlane.columnFoldHint
           : lastColumnFoldBlockedReason()}
-        onclick={() => foldable && oncolumnFold(column)}
+        onclick={() => {
+          if (foldable) {
+            foldingColumns = true;
+            oncolumnFold(column);
+          }
+        }}
       >
         <Icon name={folded ? LANE_FIGURE.columnFold.unfold : LANE_FIGURE.columnFold.fold} />
       </button>
@@ -460,7 +494,15 @@
           aria-expanded={!folded}
           aria-label={t().swimlane.rowFoldLabel(row.slug, folded)}
           title={folded ? t().swimlane.rowUnfoldHint : t().swimlane.rowFoldHint}
-          onclick={() => onrowFold(row.slug)}
+          onclick={() => {
+            foldingRow = row.slug;
+            onrowFold(row.slug);
+            // The cells read this when their transition starts, which is in the same update; after it,
+            // nothing that creates them again (the grid remounting, a re-read) may play the fold.
+            void tick().then(() => {
+              foldingRow = null;
+            });
+          }}
         >
           <Icon name={folded ? LANE_FIGURE.rowFold.folded : LANE_FIGURE.rowFold.open} />
         </button>
@@ -584,6 +626,9 @@
             {selectedPath}
             {conflictOf}
             {issuingPath}
+            {landedPath}
+            foldMotion={foldingRow === row.slug}
+            {onlanded}
             {dragHeld}
             {ondragstart}
             {ondragend}
@@ -635,6 +680,9 @@
             {selectedPath}
             {conflictOf}
             {issuingPath}
+            {landedPath}
+            foldMotion={foldingRow === row.slug}
+            {onlanded}
             {dragHeld}
             {ondragstart}
             {ondragend}
@@ -688,6 +736,12 @@
     min-height: 0;
     min-width: 0;
     overflow: auto;
+
+    // 折畳みの伸縮 for columns (doc-11 §16.1), only while a 列折畳み press is moving the template — see
+    // `foldingColumns`.
+    &.folding-columns {
+      transition: grid-template-columns var(--motion-duration) var(--motion-ease);
+    }
   }
 
   // 2 層スティッキー (doc-7 §2.3): the 列ヘッダ行 holds the top of the scrollport and the レーンヘッダ行
@@ -783,7 +837,7 @@
     // A one-shot animation on a class that leaves, never a standing `transition`: a standing one
     // would also animate every theme switch.
     &.landed {
-      animation: landed-fade 1.6s ease-out both;
+      animation: landed-fade var(--motion-emphasis) var(--motion-ease) both;
     }
   }
 

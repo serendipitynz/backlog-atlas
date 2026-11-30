@@ -36,6 +36,7 @@
   import { matchShortcut, textEntryFocused } from "../lib/shortcuts";
   import { MAC_KEYBOARD } from "../lib/platform";
   import Icon from "../lib/icons/Icon.svelte";
+  import { fade } from "../lib/motion";
   import { messages } from "../lib/messages-context";
 
   interface Props {
@@ -235,6 +236,7 @@
 
 <div
   class="popover"
+  transition:fade
   role="dialog"
   aria-label={t().filter.popoverLabel}
   tabindex="-1"

@@ -6,6 +6,7 @@
   import { tick } from "svelte";
   import type { CardFilter } from "../lib/filter";
   import Icon from "../lib/icons/Icon.svelte";
+  import { fade } from "../lib/motion";
   import {
     addSavedFilter,
     deleteSavedFilter,
@@ -201,6 +202,7 @@
 
 <div
   class="popover"
+  transition:fade
   role="dialog"
   aria-label={t().savedFilter.popoverLabel}
   tabindex="-1"

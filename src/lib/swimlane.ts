@@ -21,6 +21,7 @@
  * | §1 行折畳み | `rowFoldable` / `laneCounts` | one row's cells folded away, keeping the per-column counts |
  * | §2.3 2 層スティッキー | `Swimlane.svelte` の `.head` / `.lane-head` と `--lane-top` | the two header rows held at the top, the lower one against the upper one's current height |
  * | §2.3 着地 | [`laneScrollDelta`] と `Swimlane.svelte` の `.lane-mark` | where the grid scrolls to for 「このプロジェクトのレーンへ」, and the marker it measures from |
+ * | §4.1・§4.2 一時的な強調 (doc-11 §16.1) | [`cardDrawn`] | whether the grid draws a card now, which is when an issue's 強調 may be put on it |
  * | §5.4 並び順 | [`CARD_ORDERS`] | the ten orders the 帯 offers: what each compares, and its screen word |
  * | §5.4 同順のときの比較規則 | [`cardComparator`] | the chosen order, then the 既定の 3 段, then the read order |
  * | §5.4 既定の並び順 | [`DEFAULT_CARD_ORDER`] | `priority_desc`, which with the tie-break is the order this screen had before the choice existed |
@@ -511,6 +512,34 @@ export function columnFoldable(collapsed: readonly GridColumn[], column: GridCol
     return true;
   }
   return CANONICAL_COLUMNS.some((other) => other !== column && !collapsed.includes(other));
+}
+
+/** Everything besides the read result that decides whether a card is on the grid. */
+export interface GridDrawState {
+  filter: CardFilter;
+  inconsistent: InconsistentLookup;
+  hidden: readonly string[];
+  foldedRows: readonly string[];
+  collapsedColumns: readonly GridColumn[];
+}
+
+/**
+ * Whether the grid draws `view`'s card now (doc-11 §16.1). The 一時的な強調 an issue puts on a card is put
+ * only when this holds: a card the filter takes away, or one in a hidden row, a folded row or a folded
+ * column, would play the tint whenever it is next drawn — long after, and far from, the press it answers.
+ *
+ * A folded row is judged by membership alone. `rowFoldable` also asks whether the row is loaded, but a
+ * row that is not loaded draws no cards either way, so the two answers cannot differ here.
+ */
+export function cardDrawn(view: TaskView, state: GridDrawState): boolean {
+  const slug = view.task.project;
+  const column: GridColumn = view.interpretation.status?.column ?? "unmapped";
+  return (
+    matchesFilter(view, state.filter, state.inconsistent) &&
+    !state.hidden.includes(slug) &&
+    !state.foldedRows.includes(slug) &&
+    !state.collapsedColumns.includes(column)
+  );
 }
 
 /**
