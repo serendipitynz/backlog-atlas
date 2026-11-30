@@ -3,6 +3,7 @@
   // list and writes it to アプリ設定 (decision-13 の 保存したフィルタ要件の追加 §4), and every operation
   // here hands back the list as it now stands. What it does own is the state of a press in progress —
   // the name being typed, the row being renamed, the row waiting for its second 削除.
+  import { tick } from "svelte";
   import type { CardFilter } from "../lib/filter";
   import {
     addSavedFilter,
@@ -58,22 +59,59 @@
     name = "";
   }
 
+  /**
+   * Every row change below swaps out the control that was just pressed, and a removed element takes
+   * the focus with it — to `body`, outside this popover, where neither typing nor Escape reaches it.
+   * So each one says where the focus goes once the row has redrawn, and the popover itself catches it
+   * when that control is not there.
+   */
+  async function focusAfter(selector: string | null): Promise<void> {
+    await tick();
+    const target = selector === null ? null : (root?.querySelector<HTMLElement>(selector) ?? null);
+    (target ?? root)?.focus();
+  }
+
+  function row(at: number, control: string): string {
+    return `li[data-at="${at}"] ${control}`;
+  }
+
   function startRename(at: number): void {
     confirming = null;
     renaming = { at, text: list[at].name };
+    void focusAfter(row(at, "input"));
   }
 
   function confirmRename(): void {
     if (renaming === null || renameProblem !== null) {
       return;
     }
-    onchange(renameSavedFilter(list, renaming.at, renaming.text));
+    const at = renaming.at;
+    onchange(renameSavedFilter(list, at, renaming.text));
     renaming = null;
+    void focusAfter(row(at, "button.name"));
+  }
+
+  function cancelRename(at: number): void {
+    renaming = null;
+    void focusAfter(row(at, "button.name"));
+  }
+
+  // The second press is offered on the safe side: an Enter repeated by accident lands on やめる.
+  function askRemove(at: number): void {
+    renaming = null;
+    confirming = at;
+    void focusAfter(row(at, "button.keep"));
+  }
+
+  function keepRow(at: number): void {
+    confirming = null;
+    void focusAfter(row(at, "button.remove"));
   }
 
   function remove(at: number): void {
     confirming = null;
     onchange(deleteSavedFilter(list, at));
+    void focusAfter(null);
   }
 
   // 呼び出し is a 閉じる契機 (doc-7 §5.2): one set is all that can be chosen, so the errand is over.
@@ -137,7 +175,7 @@
     <ul class="list">
       <!-- Keyed by position (decision-47): the screen keeps names unique, a hand-edited file need not. -->
       {#each list as saved, at (at)}
-        <li class="row">
+        <li class="row" data-at={at}>
           {#if renaming !== null && renaming.at === at}
             <input
               type="text"
@@ -153,7 +191,7 @@
               aria-describedby={renameProblem === null ? undefined : RENAME_BLOCKED_ID}
               onclick={confirmRename}>{t().savedFilter.renameConfirm}</button
             >
-            <button type="button" class="plain" onclick={() => (renaming = null)}
+            <button type="button" class="plain" onclick={() => cancelRename(at)}
               >{t().action.cancel}</button
             >
             {#if renameProblem !== null}
@@ -164,7 +202,7 @@
             <button type="button" class="plain" onclick={() => remove(at)}
               >{t().savedFilter.removeConfirm}</button
             >
-            <button type="button" class="plain" onclick={() => (confirming = null)}
+            <button type="button" class="plain keep" onclick={() => keepRow(at)}
               >{t().savedFilter.removeCancel}</button
             >
           {:else}
@@ -184,13 +222,8 @@
             <button type="button" class="plain" onclick={() => startRename(at)}
               >{t().savedFilter.rename}</button
             >
-            <button
-              type="button"
-              class="plain"
-              onclick={() => {
-                renaming = null;
-                confirming = at;
-              }}>{t().savedFilter.remove}</button
+            <button type="button" class="plain remove" onclick={() => askRemove(at)}
+              >{t().savedFilter.remove}</button
             >
           {/if}
         </li>
