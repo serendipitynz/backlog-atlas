@@ -69,6 +69,28 @@ describe("被せ層 は同時に 1 枚", () => {
     expect(h.state.filterPopoverOpen).toBe(false);
   });
 
+  it("保存したフィルタ要件のポップオーバーは、値一覧ともメニューとも同時に立たない (doc-7 §5.2)", () => {
+    const h = harness();
+    h.state.menuOpen = true;
+    h.controller.setFilterPopover(true);
+
+    h.controller.setSavedFilters(true);
+    expect(h.state.savedFiltersOpen).toBe(true);
+    expect(h.state.filterPopoverOpen).toBe(false);
+    expect(h.state.menuOpen).toBe(false);
+
+    h.controller.setFilterPopover(true);
+    expect(h.state.savedFiltersOpen).toBe(false);
+
+    h.controller.setSavedFilters(true);
+    h.controller.openMenu();
+    expect(h.state.savedFiltersOpen).toBe(false);
+
+    h.controller.setSavedFilters(true);
+    h.controller.openEntry("settings");
+    expect(h.state.savedFiltersOpen).toBe(false);
+  });
+
   /**
    * doc-10 §1 の 作成モーダル は プロジェクト詳細画面 が自分で上げる。**焦点は動かさない** — 押した入口は
    * 外れておらず、この呼び出しは層が焦点を取った後に走るので、ここで `focus()` すると層の外へ出る。

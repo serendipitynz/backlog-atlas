@@ -19,6 +19,8 @@ import {
   statusNotice,
   toggleStorage,
 } from "./settings";
+import { DEFAULT_FILTER } from "./filter";
+import { renameSavedFilter, savedFilterFrom } from "./saved-filter";
 import { unreadableDetail } from "./swimlane";
 import type { AppSettings, SettingsStatus } from "./wire";
 
@@ -202,6 +204,18 @@ describe("isDirty", () => {
     ).toBe(false);
   });
 
+  it("sees a 保存したフィルタ要件 change, and reads absent and empty as one state", () => {
+    // Left out of `normalize`, a press that only saved, renamed or deleted a set would be a no-op the
+    // writer reports as having gone through (`settings-write.ts`), and the change would be lost.
+    const one = [savedFilterFrom("ui", DEFAULT_FILTER)];
+    expect(isDirty(DEFAULTS, { ...DEFAULTS, saved_filters: one })).toBe(true);
+    expect(isDirty({ ...DEFAULTS, saved_filters: one }, { ...DEFAULTS, saved_filters: [] })).toBe(true);
+    expect(
+      isDirty({ ...DEFAULTS, saved_filters: one }, { ...DEFAULTS, saved_filters: renameSavedFilter(one, 0, "x") }),
+    ).toBe(true);
+    expect(isDirty(DEFAULTS, { ...DEFAULTS, saved_filters: [] })).toBe(false);
+  });
+
   it("sees a 表示言語 change (decision-35)", () => {
     // `normalize`'s field list is what this reads, and a new item left out of it is invisible to
     // `pnpm run check` — the type is satisfied by a shorter list. Without this, choosing a language
@@ -311,6 +325,16 @@ describe("フォームの外からの書き手（既定の詳細配置・既定�
     expect(merged.folded_rows).toEqual(["atlas"]);
     expect(merged.hidden_rows).toEqual(["kanri"]);
     expect(merged.card_density).toBe("l");
+  });
+
+  it("carries 保存したフィルタ要件 through, though no control here writes them (decision-13 の 保存したフィルタ要件の追加)", () => {
+    // The フィルタ帯's popover writes them while this form may be open over it, and 保存 here writes the
+    // whole file — left out of `mergeDraft`, the next 保存 would delete every saved set from disk.
+    const next: AppSettings = { ...DEFAULTS, saved_filters: [savedFilterFrom("ui", DEFAULT_FILTER)] };
+    const merged = mergeDraft(DEFAULTS, { ...DEFAULTS, card_density: "l" }, next);
+    expect(merged.saved_filters).toEqual(next.saved_filters);
+    expect(merged.card_density).toBe("l");
+    expect("saved_filters" in mergeDraft(DEFAULTS, { ...DEFAULTS }, DEFAULTS)).toBe(false);
   });
 
   it("takes schema_version from the file, never from the draft", () => {

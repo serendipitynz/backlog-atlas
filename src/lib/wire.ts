@@ -26,6 +26,45 @@ export type StorageState = "active" | "draft" | "completed" | "archive";
  */
 export type StorageSelection = StorageState | "indeterminate";
 
+/**
+ * One Type choice (doc-7 §5.2): a concrete Type value, or one of the two boundary cases. Declared here
+ * rather than only in `filter.ts` for `StorageSelection`'s reason — a 保存したフィルタ要件 persists a
+ * list of these — and `filter.ts` re-exports it.
+ */
+export type TypeSelection =
+  | { kind: "value"; value: string }
+  | { kind: "unset" }
+  | { kind: "unknown" };
+
+/** The unit of a 相対指定 (doc-7 §5.2). A wire value for the same reason; `period.ts` re-exports it. */
+export type PeriodUnit = "day" | "week" | "month";
+
+/** A 始端 made by 相対指定, as the count and unit it was made from (decision-13 の 保存したフィルタ要件の追加 §2). */
+export interface RelativeStart {
+  count: number;
+  unit: PeriodUnit;
+}
+
+/**
+ * 保存したフィルタ要件 (decision-13 の 保存したフィルタ要件の追加): one named set of 絞り込み条件, field for
+ * field what `CardFilter` holds. `saved-filter.ts` converts between the two.
+ */
+export interface SavedFilter {
+  name: string;
+  labels: string[];
+  priorities: string[];
+  assignees: string[];
+  text: string;
+  inconsistent_only: boolean;
+  storage: StorageSelection[];
+  updated_from: string;
+  updated_to: string;
+  order: string[];
+  types: TypeSelection[];
+  /** Absent — not `null` — when the 始端 was not made by 相対指定: the key is skipped in the file. */
+  updated_from_relative?: RelativeStart;
+}
+
 export type RequiredField = "id" | "title" | "status";
 
 export type ReferenceKind = "milestone" | "documentation" | "reference";
@@ -957,6 +996,11 @@ export interface AppSettings {
   gh_cli?: string;
   /** 外部エディタ指定 (doc-8 §7). Absent — not `null` — when unset: the key is skipped in the file. */
   external_editor?: EditorCommand;
+  /**
+   * 保存したフィルタ要件 (decision-13 の 保存したフィルタ要件の追加), in the order they were saved. Absent
+   * when there are none: the crate skips an empty list, for a TOML ordering reason (`settings.rs`).
+   */
+  saved_filters?: SavedFilter[];
 }
 
 /**

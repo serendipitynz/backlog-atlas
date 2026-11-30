@@ -138,6 +138,11 @@
     "document",
     "decision"
   ],
+  "PeriodUnit": [
+    "day",
+    "week",
+    "month"
+  ],
   "ProbeFailure": [
     "spawnFailed",
     "exited",
@@ -209,6 +214,11 @@
     "resolved",
     "malformed",
     "unregistered"
+  ],
+  "TypeSelection": [
+    "value",
+    "unset",
+    "unknown"
   ],
   "UpdateOutcome": [
     "succeeded",

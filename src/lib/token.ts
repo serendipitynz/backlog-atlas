@@ -45,6 +45,7 @@ import {
   toggleValue,
   typeSelectionKey,
   type CardFilter,
+  type RelativeStart,
   type StorageSelection,
   type TypeSelection,
 } from "./filter";
@@ -255,6 +256,15 @@ export function setPeriodEnd(filter: CardFilter, end: PeriodEnd, value: string):
   return withOrder(next, condition, value === "" ? false : standing ? null : true);
 }
 
+/**
+ * Set the 始端 from a 相対指定 (doc-7 §5.2): `day` is what `start` resolved to at the press, and it is
+ * what the condition holds. `start` is kept beside it only so a 保存したフィルタ要件 can store the
+ * 相対指定 rather than the day (decision-13 の 保存したフィルタ要件の追加 §2).
+ */
+export function setRelativeStart(filter: CardFilter, start: RelativeStart, day: string): CardFilter {
+  return { ...setPeriodEnd(filter, "from", day), updatedFromRelative: { ...start } };
+}
+
 /** Apply the selection itself, leaving `order` to `withOrder`. */
 function applyCondition(
   filter: CardFilter,
@@ -278,8 +288,10 @@ function applyCondition(
       return { ...filter, inconsistentOnly: add };
     case "updated": {
       const value = add ? condition.value : "";
+      // Any change to the 始端 that is not `setRelativeStart` makes it a day the user named, so the
+      // 相対指定 it may have come from no longer describes it.
       return condition.end === "from"
-        ? { ...filter, updatedFrom: value }
+        ? { ...filter, updatedFrom: value, updatedFromRelative: null }
         : { ...filter, updatedTo: value };
     }
   }

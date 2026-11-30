@@ -60,6 +60,9 @@ import type {
   ReleaseNotice,
   ReloadEvent,
   CardDensity,
+  PeriodUnit,
+  SavedFilter,
+  TypeSelection,
   CardOrder,
   DetailPlacement,
   EditorSource,
@@ -320,6 +323,8 @@ const EXTERNAL_PROGRAM_SOURCES = unionValues<ExternalProgramSource>()(
   "onPath",
 );
 const CARD_DENSITIES = unionValues<CardDensity>()("s", "m", "l");
+const PERIOD_UNITS = unionValues<PeriodUnit>()("day", "week", "month");
+const TYPE_SELECTIONS = unionValues<TypeSelection["kind"]>()("value", "unset", "unknown");
 const DETAIL_PLACEMENTS = unionValues<DetailPlacement>()("sidebar", "modal", "full");
 const CARD_ORDERS = unionValues<CardOrder>()(
   "priority_asc",
@@ -599,6 +604,22 @@ const SETTINGS_EXEMPLAR: LoadedSettings = {
     suppress_frontmatter_notice: true,
     backlog_cli: "/opt/backlog/backlog",
     external_editor: { program: "code", args: ["-w"] },
+    saved_filters: [
+      {
+        name: "x",
+        labels: ["ui"],
+        priorities: ["high"],
+        assignees: ["@someone"],
+        text: "x",
+        inconsistent_only: true,
+        storage: ["active"],
+        updated_from: "2026-11-23",
+        updated_to: "2026-11-30",
+        order: ["label:ui"],
+        types: [{ kind: "value", value: "bug" }],
+        updated_from_relative: { count: 7, unit: "week" },
+      },
+    ],
   },
   status: { state: "readOnly", version: 2 },
 };
@@ -850,6 +871,25 @@ describe("Rust が記録した payload の項目が wire.ts と一致する", ()
         "git_cli",
         "gh_cli",
         "external_editor",
+        "saved_filters",
+      ),
+    );
+    // A 保存したフィルタ要件 is the one array of objects in the file, so its own keys are a second level
+    // the list above cannot see. `updated_from_relative` is skipped when unset, so the recording carries it.
+    expect(keysOf(loaded.settings.saved_filters?.[0])).toEqual(
+      keysOfType<SavedFilter>()(
+        "name",
+        "labels",
+        "priorities",
+        "assignees",
+        "text",
+        "inconsistent_only",
+        "storage",
+        "updated_from",
+        "updated_to",
+        "order",
+        "types",
+        "updated_from_relative",
       ),
     );
   });
@@ -1213,6 +1253,8 @@ describe("wire.ts の union メンバーが Rust の直列化と一致する", (
     DetailPlacement: DETAIL_PLACEMENTS,
     CardOrder: CARD_ORDERS,
     GridColumn: GRID_COLUMNS,
+    PeriodUnit: PERIOD_UNITS,
+    TypeSelection: TYPE_SELECTIONS,
     FileHealth: HEALTH_STATES,
     DegradeEvent: DEGRADE_EVENTS,
     ProjectLoad: LOAD_STATES,
@@ -1313,6 +1355,17 @@ describe("記録した enum・variant tag の値が wire.ts の union に収ま�
     }
     for (const [at, selection] of loaded.settings.default_storage_filter.entries()) {
       admits(STORAGE_SELECTIONS, selection, `settings.default_storage_filter[${at}]`);
+    }
+    for (const [at, saved] of (loaded.settings.saved_filters ?? []).entries()) {
+      for (const [index, selection] of saved.storage.entries()) {
+        admits(STORAGE_SELECTIONS, selection, `settings.saved_filters[${at}].storage[${index}]`);
+      }
+      for (const [index, selection] of saved.types.entries()) {
+        admits(TYPE_SELECTIONS, selection.kind, `settings.saved_filters[${at}].types[${index}].kind`);
+      }
+      if (saved.updated_from_relative !== undefined) {
+        admits(PERIOD_UNITS, saved.updated_from_relative.unit, `settings.saved_filters[${at}].unit`);
+      }
     }
     admits(SETTINGS_STATES, loaded.status.state, "status.state");
   });

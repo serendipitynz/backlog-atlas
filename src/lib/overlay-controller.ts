@@ -50,6 +50,11 @@ export interface OverlayState {
    * a key opens it as well, and a second opener would need its own way in.
    */
   filterPopoverOpen: boolean;
+  /**
+   * Whether the フィルタ帯's 保存したフィルタ要件 popover is open (doc-7 §5.2). Held here beside the 値一覧's
+   * flag so 被せ層 は 1 枚だけ is kept in one place for both.
+   */
+  savedFiltersOpen: boolean;
   /** Whether the menu's 「プロジェクトを登録」 モーダル is open (doc-7 §2.1). */
   registerOpen: boolean;
   /** Whether the 設定画面 is open. Opened from the menu's 設定 (doc-7 §2.1). */
@@ -120,6 +125,7 @@ export function initialOverlayState(): OverlayState {
   return {
     menuOpen: false,
     filterPopoverOpen: false,
+    savedFiltersOpen: false,
     registerOpen: false,
     settingsOpen: false,
     shortcutHelpOpen: false,
@@ -213,6 +219,7 @@ export interface OverlayController {
   closeMenu: () => void;
   /** Open or close the 値一覧 (doc-7 §5.2), from the フィルタ帯's button or from its chord. */
   setFilterPopover: (open: boolean) => void;
+  setSavedFilters: (open: boolean) => void;
   /**
    * What every モーダル the menu opens does first, for the two reasons only this level can answer: 被せ層 は
    * 1 枚だけ (doc-7 §2.1 — モーダル・メニュー・値一覧 all answer Escape where they are, so two open at once
@@ -304,6 +311,7 @@ export function createOverlayController(
   function raiseModal(): void {
     state.menuOpen = false;
     state.filterPopoverOpen = false;
+    state.savedFiltersOpen = false;
     ports.focusOpener();
   }
 
@@ -399,6 +407,7 @@ export function createOverlayController(
       state.menuOpen = true;
       // 被せ層 は 1 枚だけ (see `raiseModal`).
       state.filterPopoverOpen = false;
+    state.savedFiltersOpen = false;
     },
     closeMenu(): void {
       state.menuOpen = false;
@@ -411,6 +420,15 @@ export function createOverlayController(
       // 被せ層 は 1 枚だけ (see `raiseModal`).
       if (open) {
         state.menuOpen = false;
+        state.savedFiltersOpen = false;
+      }
+    },
+    setSavedFilters(open: boolean): void {
+      state.savedFiltersOpen = open;
+      // 被せ層 は 1 枚だけ (see `raiseModal`).
+      if (open) {
+        state.menuOpen = false;
+        state.filterPopoverOpen = false;
       }
     },
     raiseModal,
@@ -422,6 +440,7 @@ export function createOverlayController(
       // 被せ層 は 1 枚だけ (see `raiseModal`).
       state.menuOpen = false;
       state.filterPopoverOpen = false;
+    state.savedFiltersOpen = false;
       // An unanswered 破棄前確認 from behind lapses under the layer about to cover it, for the reason
       // `openEntry` spells out: which layer draws a question is decided by which one is frontmost.
       state.pendingDiscard = null;
@@ -450,6 +469,7 @@ export function createOverlayController(
       // question is decided by which one is frontmost (doc-11 §7). Dropping it discards nothing.
       state.menuOpen = false;
       state.filterPopoverOpen = false;
+    state.savedFiltersOpen = false;
       state.pendingDiscard = null;
       state.pendingIssue = { path: subject, confirmation, proceed };
     },

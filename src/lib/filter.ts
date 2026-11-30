@@ -32,7 +32,7 @@ import { cardIdentity, normalizePriority } from "./card";
 // 更新期間 は暦日で比べる (doc-7 §5.2). The conversion from a written timestamp to the reader's 暦日 is
 // `period.ts`'s alone, so nothing here has to know what a 基準時間帯 is.
 import { localDay } from "./period";
-import type { StorageSelection, TaskView } from "./wire";
+import type { RelativeStart, StorageSelection, TaskView, TypeSelection } from "./wire";
 
 /**
  * Whether one task is 不整合 (decision-22). Passed in rather than read off the view, because
@@ -42,13 +42,7 @@ import type { StorageSelection, TaskView } from "./wire";
  */
 export type InconsistentLookup = (view: TaskView) => boolean;
 
-export type { StorageSelection };
-
-/** One Type choice: a concrete Type value, or one of the two doc-7 §5 boundary cases. */
-export type TypeSelection =
-  | { kind: "value"; value: string }
-  | { kind: "unset" }
-  | { kind: "unknown" };
+export type { RelativeStart, StorageSelection, TypeSelection };
 
 /*
  * `StorageSelection` (declared in `wire.ts`, re-exported above) is the four doc-4 §3.4 states plus
@@ -89,6 +83,15 @@ export interface CardFilter {
   updatedFrom: string;
   updatedTo: string;
   /**
+   * The 相対指定 the 始端 was made from, or `null` when it was entered as a day or is not set.
+   *
+   * **Not a condition and not read by `matchesFilter`** — the 始端 in force is `updatedFrom` alone, which
+   * is why the token can keep naming a day. It is what a 保存したフィルタ要件 stores in place of that day
+   * (decision-13 の 保存したフィルタ要件の追加 §2), so the set means 直近 X 日 whenever it is called up.
+   * `token.ts` clears it whenever the 始端 is set or taken off by any other way.
+   */
+  updatedFromRelative: RelativeStart | null;
+  /**
    * 条件を足した順 (doc-7 §5.2): the keys of the conditions above — `conditionKey` in `token.ts` —
    * in the order they were added. The per-facet arrays hold no order *between* facets, so without
    * this neither the token row's order nor 直前の 1 つを戻す has an answer; doc-7 §5.2 makes both
@@ -114,6 +117,7 @@ export const DEFAULT_FILTER: CardFilter = {
   storage: ["active"],
   updatedFrom: "",
   updatedTo: "",
+  updatedFromRelative: null,
   order: [],
 };
 
