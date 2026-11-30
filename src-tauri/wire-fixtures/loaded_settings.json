@@ -1,6 +1,6 @@
 {
   "settings": {
-    "schema_version": 7,
+    "schema_version": 8,
     "theme": "nord",
     "language": "en",
     "card_density": "l",
@@ -31,10 +31,46 @@
       "args": [
         "-w"
       ]
-    }
+    },
+    "saved_filters": [
+      {
+        "name": "In review",
+        "labels": [
+          "ui"
+        ],
+        "priorities": [
+          "high"
+        ],
+        "assignees": [
+          "@someone"
+        ],
+        "text": "TASK-1",
+        "inconsistent_only": true,
+        "storage": [
+          "active",
+          "draft"
+        ],
+        "updated_from": "2026-11-23",
+        "updated_to": "2026-11-30",
+        "order": [
+          "label:ui",
+          "updated:from"
+        ],
+        "types": [
+          {
+            "kind": "value",
+            "value": "bug"
+          }
+        ],
+        "updated_from_relative": {
+          "count": 7,
+          "unit": "week"
+        }
+      }
+    ]
   },
   "status": {
     "state": "readOnly",
-    "version": 8
+    "version": 9
   }
 }

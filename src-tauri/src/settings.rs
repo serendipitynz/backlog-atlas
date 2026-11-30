@@ -25,6 +25,8 @@
 //! | doc-7 §2.2 列折畳み | [`AppSettings::collapsed_columns`] + [`GridColumn`] | which columns are narrowed to bands, the 未分類列 among them |
 //! | doc-7 §5.1 行折畳み | [`AppSettings::folded_rows`] | which project rows are folded, by slug |
 //! | doc-7 §5.1 行非表示 | [`AppSettings::hidden_rows`] | which project rows are off the grid, by slug |
+//! | decision-13 保存したフィルタ要件 | [`AppSettings::saved_filters`] + [`SavedFilter`] | the named sets of 絞り込み条件 the user stored, in the order they were saved |
+//! | doc-7 §5.2 相対指定で作った始端 | [`RelativeStart`] | the count and unit a saved 始端 is resolved from when it is called up |
 //! | decision-13 既定値で動いている旨 | [`SettingsStatus`] | why the values in hand are the defaults, and whether saving is allowed |
 //!
 //! ## Reading this file never stops the screen (AC #6)
@@ -61,14 +63,15 @@ use std::path::{Path, PathBuf};
 /// Raised to 2 when `backlog_cli` was added (TASK-60, decision-16), to 3 when `default_card_order`
 /// was (TASK-132), to 4 when `git_cli` and `gh_cli` joined them (TASK-156, decision-29), to 5
 /// when `language` did (TASK-103, decision-35), to 6 when `collapsed_columns`, `folded_rows` and
-/// `hidden_rows` did (TASK-148, decision-13 の 再起動をまたぐ保持の改訂), and to 7 when
-/// `suppress_frontmatter_notice` did (TASK-83, decision-45 §6).
+/// `hidden_rows` did (TASK-148, decision-13 の 再起動をまたぐ保持の改訂), to 7 when
+/// `suppress_frontmatter_notice` did (TASK-83, decision-45 §6), and to 8 when `saved_filters` did
+/// (TASK-203, decision-13 の 保存したフィルタ要件の追加).
 /// decision-13 puts 項目の追加 under this version's management, and the read-only
 /// degrade is what the raise buys: left where it was, a build predating the field would read the newer
 /// file as its own version, let serde drop the key it does not know, and delete the value on its next
 /// save. Older files are unaffected — a *lower* version loads with the missing keys defaulted, and the
 /// next save writes this version.
-pub const KNOWN_SCHEMA_VERSION: u32 = 7;
+pub const KNOWN_SCHEMA_VERSION: u32 = 8;
 
 /// カード情報量 (doc-7 §3): which column of the card assignment table is in force.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -161,6 +164,71 @@ pub enum GridColumn {
     InReview,
     Done,
     Unmapped,
+}
+
+/// One Type choice inside a [`SavedFilter`] (doc-7 §5.2): a Type value, 未設定 or 未知. The same tagged
+/// shape `filter.ts`'s `TypeSelection` has, so a saved set is the screen's own value written down.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum TypeSelection {
+    Value { value: String },
+    Unset,
+    Unknown,
+}
+
+/// The unit of a 相対指定 (doc-7 §5.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PeriodUnit {
+    Day,
+    Week,
+    Month,
+}
+
+/// A 始端 made by 相対指定, held as what it was made from rather than as the day it resolved to
+/// (decision-13 の 保存したフィルタ要件の追加 §2). The count is not range-checked here: the frontend's
+/// resolution answers no 始端 for a count it cannot use, and refusing the file over it would take every
+/// other setting down with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RelativeStart {
+    pub count: u32,
+    pub unit: PeriodUnit,
+}
+
+/// 保存したフィルタ要件 (decision-13 の 保存したフィルタ要件の追加): one named set of 絞り込み条件.
+///
+/// Field for field what `filter.ts`'s `CardFilter` holds, in snake case, plus the name and the
+/// 相対指定 a 始端 came from. **Nothing here judges the values** — a name that is blank or shared, a
+/// label no task carries — because those are the screen's rules (doc-7 §5.2), and a value this module
+/// cannot judge is not one it should discard.
+///
+/// The scalars come before `types` and `updated_from_relative`: those two serialize as sub-tables, and
+/// TOML forbids a scalar key after a table within the same table.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavedFilter {
+    pub name: String,
+    #[serde(default)]
+    pub labels: Vec<String>,
+    #[serde(default)]
+    pub priorities: Vec<String>,
+    #[serde(default)]
+    pub assignees: Vec<String>,
+    #[serde(default)]
+    pub text: String,
+    #[serde(default)]
+    pub inconsistent_only: bool,
+    #[serde(default = "default_storage_filter")]
+    pub storage: Vec<StorageSelection>,
+    #[serde(default)]
+    pub updated_from: String,
+    #[serde(default)]
+    pub updated_to: String,
+    #[serde(default)]
+    pub order: Vec<String>,
+    #[serde(default)]
+    pub types: Vec<TypeSelection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updated_from_relative: Option<RelativeStart>,
 }
 
 /// アプリ設定 (decision-13): the items its table lists, plus the schema version that governs them.
@@ -271,6 +339,12 @@ pub struct AppSettings {
     // editor override stays terse.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub external_editor: Option<EditorCommand>,
+    /// 保存したフィルタ要件 (decision-13 の 保存したフィルタ要件の追加), in the order they were saved.
+    ///
+    /// After `external_editor`, and skipped when empty: a non-empty list is an array of tables, which
+    /// may follow a sub-table, while an empty one would be the inline `[]` — a scalar, which may not.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub saved_filters: Vec<SavedFilter>,
 }
 
 fn default_storage_filter() -> Vec<StorageSelection> {
@@ -300,6 +374,7 @@ impl Default for AppSettings {
             git_cli: None,
             gh_cli: None,
             external_editor: None,
+            saved_filters: Vec::new(),
         }
     }
 }
@@ -542,6 +617,10 @@ mod tests {
                 program: "/Applications/My Editor.app/Contents/MacOS/my editor".into(),
                 args: vec!["-w".into()],
             }),
+            saved_filters: vec![
+                saved_filter_sample("レビュー待ち"),
+                saved_filter_sample("bugs"),
+            ],
         };
         let written = save(&path, &settings).expect("saved");
         assert_eq!(written.status, SettingsStatus::Stored);
@@ -589,7 +668,61 @@ mod tests {
                 program: "/usr/bin/my editor".into(),
                 args: vec!["-w".into()],
             }),
+            saved_filters: vec![saved_filter_sample("bugs")],
         }
+    }
+
+    /// A 保存したフィルタ要件 with every field away from its default, the two sub-table fields
+    /// included, so a round-trip that dropped or reordered one would show.
+    fn saved_filter_sample(name: &str) -> SavedFilter {
+        SavedFilter {
+            name: name.into(),
+            labels: vec!["ui".into()],
+            priorities: vec!["high".into()],
+            assignees: vec!["@someone".into()],
+            text: "TASK-1".into(),
+            inconsistent_only: true,
+            storage: vec![StorageSelection::Active, StorageSelection::Draft],
+            updated_from: "2026-11-23".into(),
+            updated_to: "2026-11-30".into(),
+            order: vec!["label:ui".into(), "updated:from".into()],
+            types: vec![
+                TypeSelection::Value {
+                    value: "bug".into(),
+                },
+                TypeSelection::Unset,
+                TypeSelection::Unknown,
+            ],
+            updated_from_relative: Some(RelativeStart {
+                count: 7,
+                unit: PeriodUnit::Day,
+            }),
+        }
+    }
+
+    #[test]
+    fn a_file_without_saved_filters_loads_with_none_and_an_empty_list_is_not_written() {
+        // A file written before TASK-203 has no `saved_filters` key, and has to load rather than
+        // degrade. The other half is the TOML ordering rule `saved_filters`' own note gives: an empty
+        // list after `[external_editor]` would be a scalar following a table.
+        let tmp = TempDir::new();
+        let path = tmp.path.join("settings.toml");
+        std::fs::write(&path, "schema_version = 7\ncard_density = \"l\"\n").unwrap();
+        let loaded = LoadedSettings::load(&path);
+        assert_eq!(loaded.status, SettingsStatus::Stored);
+        assert!(loaded.settings.saved_filters.is_empty());
+
+        let settings = AppSettings {
+            external_editor: Some(EditorCommand {
+                program: "code".into(),
+                args: vec![],
+            }),
+            ..AppSettings::default()
+        };
+        save(&path, &settings).expect("saved");
+        let text = std::fs::read_to_string(&path).expect("written");
+        assert!(!text.contains("saved_filters"), "{text}");
+        assert_eq!(LoadedSettings::load(&path).settings, settings);
     }
 
     #[test]

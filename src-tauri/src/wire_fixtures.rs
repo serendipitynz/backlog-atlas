@@ -44,8 +44,9 @@ use crate::interpret::type_value::derive_types;
 use crate::ledger::{Ledger, ProjectEntry};
 use crate::release::ReleaseNotice;
 use crate::settings::{
-    AppSettings, CardDensity, CardOrder, DetailPlacement, GridColumn, LoadedSettings,
-    SettingsStatus, StorageSelection, KNOWN_SCHEMA_VERSION,
+    AppSettings, CardDensity, CardOrder, DetailPlacement, GridColumn, LoadedSettings, PeriodUnit,
+    RelativeStart, SavedFilter, SettingsStatus, StorageSelection, TypeSelection,
+    KNOWN_SCHEMA_VERSION,
 };
 use crate::task_link::TaskLinkResolution;
 use crate::update::{FailureKind, UpdateFailure, UpdateOutcome};
@@ -660,6 +661,27 @@ fn loaded_settings_is_recorded() {
                     program: "code".to_string(),
                     args: vec!["-w".to_string()],
                 }),
+                // Every field populated, `updated_from_relative` included: it is skipped when unset,
+                // so a sample without it would let the key drop out of the recording unnoticed.
+                saved_filters: vec![SavedFilter {
+                    name: "In review".to_string(),
+                    labels: vec!["ui".to_string()],
+                    priorities: vec!["high".to_string()],
+                    assignees: vec!["@someone".to_string()],
+                    text: "TASK-1".to_string(),
+                    inconsistent_only: true,
+                    storage: vec![StorageSelection::Active, StorageSelection::Draft],
+                    updated_from: "2026-11-23".to_string(),
+                    updated_to: "2026-11-30".to_string(),
+                    order: vec!["label:ui".to_string(), "updated:from".to_string()],
+                    types: vec![TypeSelection::Value {
+                        value: "bug".to_string(),
+                    }],
+                    updated_from_relative: Some(RelativeStart {
+                        count: 7,
+                        unit: PeriodUnit::Week,
+                    }),
+                }],
             },
             status: SettingsStatus::ReadOnly {
                 version: KNOWN_SCHEMA_VERSION + 1,
@@ -1163,6 +1185,32 @@ fn every_card_order() -> Vec<CardOrder> {
     all
 }
 
+fn every_type_selection() -> Vec<TypeSelection> {
+    let all = vec![
+        TypeSelection::Value {
+            value: "bug".to_string(),
+        },
+        TypeSelection::Unset,
+        TypeSelection::Unknown,
+    ];
+    for value in &all {
+        match value {
+            TypeSelection::Value { .. } | TypeSelection::Unset | TypeSelection::Unknown => {}
+        }
+    }
+    all
+}
+
+fn every_period_unit() -> Vec<PeriodUnit> {
+    let all = vec![PeriodUnit::Day, PeriodUnit::Week, PeriodUnit::Month];
+    for value in &all {
+        match value {
+            PeriodUnit::Day | PeriodUnit::Week | PeriodUnit::Month => {}
+        }
+    }
+    all
+}
+
 fn every_grid_column() -> Vec<GridColumn> {
     let all = vec![
         GridColumn::ToDo,
@@ -1580,6 +1628,8 @@ fn every_union_token_is_recorded() {
     tokens.insert("DetailPlacement", unit_tokens(&every_detail_placement()));
     tokens.insert("CardOrder", unit_tokens(&every_card_order()));
     tokens.insert("GridColumn", unit_tokens(&every_grid_column()));
+    tokens.insert("PeriodUnit", unit_tokens(&every_period_unit()));
+    tokens.insert("TypeSelection", tag_tokens(&every_type_selection(), "kind"));
 
     tokens.insert("FileHealth", tag_tokens(&every_file_health(), "state"));
     tokens.insert("DegradeEvent", tag_tokens(&every_degrade_event(), "event"));
