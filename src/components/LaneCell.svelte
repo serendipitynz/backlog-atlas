@@ -51,6 +51,9 @@
     ondropcard?: () => void;
     /** 発行中のカード (doc-7 §4.2), by task file — the shell's record, looked up rather than copied. */
     issuingPath?: string | null;
+    /** 一時的な強調 (doc-11 §16.1), by task file — the shell's one mark, looked up like `issuingPath`. */
+    landedPath?: string | null;
+    onlanded?: () => void;
     dragHeld: Availability;
     ondragstart: (view: TaskView) => void;
     ondragend: () => void;
@@ -70,6 +73,8 @@
     dropTarget = false,
     ondropcard,
     issuingPath = null,
+    landedPath = null,
+    onlanded = () => {},
     dragHeld,
     ondragstart,
     ondragend,
@@ -162,6 +167,8 @@
           conflict={conflictOf(view)}
           {dragHeld}
           issuing={issuingPath === view.task.sourcePath}
+          landed={landedPath === view.task.sourcePath}
+          {onlanded}
           {ondragstart}
           {ondragend}
           {onselect}

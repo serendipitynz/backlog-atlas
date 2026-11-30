@@ -149,6 +149,7 @@
   import {
     CANONICAL_COLUMN_LABEL,
     buildSwimlane,
+    cardDrawn,
     columnFoldable,
     laneNeighbours,
     restoredColumns,
@@ -658,6 +659,11 @@
    * the 列内新規タスク入力 holders rather than beside the rest of 列間ドロップ, because `gridBusy` below
    * reads it and the holders read that. */
   let dropIssuingPath = $state<string | null>(null);
+  /**
+   * 一時的な強調 on a card (doc-11 §16.1): the task file an issue that just went through put somewhere new.
+   * One at a time — the next issue's mark replaces it — and dropped by the card when its tint has run.
+   */
+  let landedPath = $state<string | null>(null);
   /**
    * Whether an issue started from the grid is in flight. One value for all four holders — the two
    * 列内新規タスク入力 ones and the drag — because there is one CLI per project (decision-18) and both
@@ -1217,6 +1223,10 @@
       return { state: "failed", detail: t().shell.projectUnidentified };
     }
     const slug = target.slug;
+    // The column the card stood in before the save, so a save that moved it can be told apart afterwards.
+    const columnBefore = workspace
+      .tasksOf(slug)
+      .find((view) => view.task.sourcePath === target.sourcePath)?.interpretation.status?.column;
     try {
       const result = await updateApply(slug, action);
       if (result.state === "conflict") {
@@ -1254,6 +1264,13 @@
       // selection moved during the await — reading it off the panel's own `view` would compare the
       // submitted values against whatever is open instead.
       const operated = workspace.operatedView(target, action);
+      // A save from the panel that moved the card into another column (doc-11 §16.1): the change is on
+      // the grid behind the panel, not in the panel the user is reading. A 状態遷移 is not one — it moved
+      // the file and closed the panel above, and the card leaves the column rather than landing in one.
+      const transitioned = action.some((operation) => TRANSITIONS.includes(operation.op));
+      if (!transitioned && operated !== null && operated.interpretation.status?.column !== columnBefore) {
+        markLanded(operated);
+      }
       if (operated !== null && operated.task.sourcePath !== target.sourcePath) {
         // A title save renamed the file (decision-52). Unlike a 状態遷移 it is the same task in the same
         // place on the grid, so the selection follows it instead of closing; the record under the old
@@ -1305,6 +1322,22 @@
         ? { state: "uncheckable", detail: commandErrorDetail(commandError) }
         : { state: "failed", detail: commandErrorDetail(commandError) };
     }
+  }
+
+  /**
+   * Put the 一時的な強調 on `view`'s card (doc-11 §16.1), unless `cardDrawn` says the grid does not draw it.
+   * The 全面配置 panel that hides the whole grid is deliberately not part of that test: closing it is going
+   * back to look at the grid, which is when the tint helps.
+   */
+  function markLanded(view: TaskView): void {
+    const drawn = cardDrawn(view, {
+      filter,
+      inconsistent: inconsistentView,
+      hidden,
+      foldedRows,
+      collapsedColumns,
+    });
+    landedPath = drawn ? view.task.sourcePath : null;
   }
 
   // --- 列内新規タスク入力 (doc-7 §4.1) --------------------------------------------------------
@@ -1367,6 +1400,9 @@
               (outOfFilter ? t().shell.outOfFilter : "");
       if (outcome.state === "applied") {
         laneCreateTitle = "";
+      }
+      if (created !== null) {
+        markLanded(created);
       }
     } finally {
       laneCreateBusy = false;
@@ -1471,6 +1507,9 @@
           : () =>
               outcomeMessage(outcome, t().shell.statusChanged(source.taskId, status)) +
               (outOfFilter ? t().shell.outOfFilter : "");
+      if (outcome.state === "applied" && moved !== undefined) {
+        markLanded(moved);
+      }
     } finally {
       dropIssuingPath = null;
     }
@@ -2272,6 +2311,8 @@
           {dragSource}
           {dragHeld}
           issuingPath={dropIssuingPath}
+          {landedPath}
+          onlanded={() => (landedPath = null)}
           ondragstart={startCardDrag}
           ondragend={endCardDrag}
           ondropcard={dropCard}

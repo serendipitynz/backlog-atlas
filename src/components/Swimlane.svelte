@@ -100,6 +100,9 @@
     dragHeld: Availability;
     /** 発行中のカード (doc-7 §4.2): the task file whose `task edit -s` has not returned. */
     issuingPath: string | null;
+    /** 一時的な強調 on a card (doc-11 §16.1): the task file an issue just put somewhere new. */
+    landedPath: string | null;
+    onlanded: () => void;
     ondragstart: (view: TaskView) => void;
     ondragend: () => void;
     ondropcard: (slug: string, column: StatusColumn) => void;
@@ -138,6 +141,8 @@
     dragSource,
     dragHeld,
     issuingPath,
+    landedPath,
+    onlanded,
     ondragstart,
     ondragend,
     ondropcard,
@@ -584,6 +589,8 @@
             {selectedPath}
             {conflictOf}
             {issuingPath}
+            {landedPath}
+            {onlanded}
             {dragHeld}
             {ondragstart}
             {ondragend}
@@ -635,6 +642,8 @@
             {selectedPath}
             {conflictOf}
             {issuingPath}
+            {landedPath}
+            {onlanded}
             {dragHeld}
             {ondragstart}
             {ondragend}
