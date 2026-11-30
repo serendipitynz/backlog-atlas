@@ -1,10 +1,10 @@
 ---
 id: TASK-204
 title: 操作の結果を短いフェードで示す規約を doc-11 に定め、実装する
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-09-05 23:59'
-updated_date: '2026-11-30 10:45'
+updated_date: '2026-11-30 11:07'
 labels:
   - ui
   - design-system
