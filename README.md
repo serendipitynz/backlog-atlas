@@ -32,6 +32,7 @@ Ubuntu 24.04 or newer).
   time it starts); the form is specified in `backlog/docs/` (doc-3 §8).
 - Extract Pull Request URLs from a task's References, and look up its Git commits and Pull
   Requests from the task ID.
+- Save the current filter under a name and recall it later (**Saved filters**).
 - Derive Type from `kind:*` labels and the frontmatter, shown apart from ordinary labels.
 - List and edit documents and milestones.
 - List and read decisions (`backlog/decisions/`).
@@ -100,7 +101,7 @@ Get-ChildItem "$(npm prefix -g)\node_modules\backlog.md\node_modules\backlog.md-
 
 ## Updating
 
-v0.3.0 does not update itself. New versions are published on the
+v0.4.0 does not update itself. New versions are published on the
 [Releases page](https://github.com/serendipitynz/backlog-atlas/releases); download a build and
 replace your copy.
 

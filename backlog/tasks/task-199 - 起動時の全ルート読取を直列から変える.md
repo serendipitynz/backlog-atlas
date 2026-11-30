@@ -4,12 +4,12 @@ title: 起動時の全ルート読取を直列から変える
 status: To Do
 assignee: []
 created_date: '2026-08-23 08:29'
-updated_date: '2026-11-11 09:31'
+updated_date: '2026-11-30 11:15'
 labels:
   - performance
   - 'kind:chore'
   - 着手時選択
-milestone: m-5
+milestone: m-6
 dependencies: []
 priority: low
 ordinal: 190700
