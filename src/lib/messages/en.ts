@@ -282,6 +282,27 @@ export const EN: Catalog = {
     },
     unmapped: "Unmapped",
   },
+  savedFilter: {
+    openLabel: "Saved filters",
+    openHint: "Recall a filter saved under a name, or save the current one",
+    popoverLabel: "Saved filters",
+    empty: "No saved filters yet.",
+    recallHint: "Replace the current filter with this one",
+    overwrite: "Overwrite",
+    overwriteHint: "Overwrite this saved filter with the current filter",
+    rename: "Rename",
+    renameLabel: (name: string) => `New name for "${name}"`,
+    renameConfirm: "Done",
+    remove: "Delete",
+    removeConfirm: "Delete",
+    removeCancel: "Keep",
+    nameLabel: "Name",
+    namePlaceholder: "New name",
+    save: "Save",
+    saveHint: "Save the current filter under this name",
+    nameEmpty: "Enter a name.",
+    nameDuplicate: (name: string) => `"${name}" is already saved.`,
+  },
   filter: {
     // Says more than the Japanese label does, because English has to put 横断タスクID somewhere the
     // placeholder no longer fits it (below) and this is the box's only other string. An `aria-label`

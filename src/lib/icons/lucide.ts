@@ -69,6 +69,7 @@ export type IconName =
   | "square"
   | "undo"
   | "refresh-ccw"
+  | "bookmark"
   | "image"
   | "image-off";
 
@@ -359,6 +360,14 @@ export const ICONS: Record<IconName, readonly IconShape[]> = {
     { shape: "path", d: "M3 3v5h5" },
     { shape: "path", d: "M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" },
     { shape: "path", d: "M16 16h5v5" },
+  ],
+  // lucide `bookmark`: the 保存したフィルタ要件 control (doc-7 §5.2). No 族 (doc-11 §2.4) — nothing
+  // else draws it, and it has no counterpart that differs only by direction.
+  bookmark: [
+    {
+      shape: "path",
+      d: "M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z",
+    },
   ],
   // lucide `image`.
   image: [

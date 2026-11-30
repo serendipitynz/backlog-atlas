@@ -145,6 +145,7 @@
     type CardFilter,
   } from "./lib/filter";
   import { lastCondition, removeLastCondition } from "./lib/token";
+  import { recallSavedFilter } from "./lib/saved-filter";
   import {
     CANONICAL_COLUMN_LABEL,
     buildSwimlane,
@@ -160,6 +161,7 @@
     DetailPlacement,
     LaunchMethod,
     ProjectSnapshot,
+    SavedFilter,
     StatusColumn,
     TaskView,
     UpdateOperation,
@@ -256,6 +258,7 @@
     commandError: asCommandError,
     peekStorageFilter: () => untrack(() => filter.storage),
     adoptStorageFilter: (next) => (filter = withStorage(filter, next)),
+    adoptSavedFilters: (next) => (savedFilters = next),
     adoptGridState: (next) => {
       collapsedColumns = next.collapsedColumns;
       foldedRows = next.foldedRows;
@@ -301,6 +304,12 @@
   let foldedRows = $state<string[]>([]);
   let collapsedColumns = $state<GridColumn[]>([]);
   let filter = $state<CardFilter>(DEFAULT_FILTER);
+  /**
+   * 保存したフィルタ要件 (decision-13 の 保存したフィルタ要件の追加). Held here, beside the filter it is
+   * recalled into, and seeded from アプリ設定's first read only — every later read answers a write this
+   * screen made, for the 3 値's reason above. Each operation changes this first and the file follows.
+   */
+  let savedFilters = $state<SavedFilter[]>([]);
   /**
    * A failure of an action the user took; the grid stays usable.
    *
@@ -2113,6 +2122,14 @@
       cardOrderFailure={settingsState.cardOrderFailure?.() ?? null}
       popoverOpen={overlayState.filterPopoverOpen}
       onpopover={overlay.setFilterPopover}
+      {savedFilters}
+      savedOpen={overlayState.savedFiltersOpen}
+      onsaved={overlay.setSavedFilters}
+      onrecall={(saved) => (filter = recallSavedFilter(saved, new Date()))}
+      onsavedchange={(next) => {
+        savedFilters = next;
+        void settingsCtl.storeSavedFilters(next);
+      }}
       onchange={(next) => (filter = next)}
       oncardorder={(next) => void settingsCtl.applyCardOrder(next)}
       menu={menuControl}

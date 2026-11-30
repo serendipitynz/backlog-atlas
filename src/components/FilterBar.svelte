@@ -13,10 +13,11 @@
   // tokens are standing before the user has done anything — doc-12 §4 の常設トークン.
   import type { Snippet } from "svelte";
   import FilterPopover from "./FilterPopover.svelte";
+  import SavedFilterPopover from "./SavedFilterPopover.svelte";
   import Icon from "../lib/icons/Icon.svelte";
   import { defaultFilter, type CardFilter, type Facets } from "../lib/filter";
   import { CARD_ORDER_CHOICES, cardOrderLabel } from "../lib/swimlane";
-  import type { CardOrder } from "../lib/wire";
+  import type { CardOrder, SavedFilter } from "../lib/wire";
   import {
     filterTokens,
     lastCondition,
@@ -49,6 +50,16 @@
     /** Why the last choice could not be stored as the 既定, or `null` (doc-7 §5.4). */
     cardOrderFailure: string | null;
     onpopover: (open: boolean) => void;
+    /**
+     * 保存したフィルタ要件 (doc-7 §5.2) and whether their popover is open. Both held by the shell: the list
+     * is written to アプリ設定 from there, and the open state sits beside the 値一覧's so 被せ層 は 1 枚だけ
+     * is kept in one place (`overlay-controller.ts`).
+     */
+    savedFilters: readonly SavedFilter[];
+    savedOpen: boolean;
+    onsaved: (open: boolean) => void;
+    onrecall: (saved: SavedFilter) => void;
+    onsavedchange: (list: SavedFilter[]) => void;
     onchange: (filter: CardFilter) => void;
     oncardorder: (order: CardOrder) => void;
     /**
@@ -68,6 +79,11 @@
     cardOrder,
     cardOrderFailure,
     onpopover,
+    savedFilters,
+    savedOpen,
+    onsaved,
+    onrecall,
+    onsavedchange,
     onchange,
     oncardorder,
     menu,
@@ -134,6 +150,14 @@
 
   let anchor = $state<HTMLDivElement | null>(null);
   let opener = $state<HTMLButtonElement | null>(null);
+
+  let savedAnchor = $state<HTMLDivElement | null>(null);
+  let savedOpener = $state<HTMLButtonElement | null>(null);
+
+  function closeSaved(): void {
+    onsaved(false);
+    savedOpener?.focus();
+  }
 
   function close(): void {
     onpopover(false);
@@ -257,6 +281,32 @@
     >
       <Icon name="refresh-ccw" />
     </button>
+    <!-- 保存したフィルタ要件 (doc-7 §5.2): アイコンのみのボタン, no chord (帯に常に見えている), and its own
+         popover rather than a section of ＋ 絞り込み's — that one adds a condition, this replaces them all. -->
+    <div class="saved" bind:this={savedAnchor}>
+      <button
+        type="button"
+        class="control icon"
+        bind:this={savedOpener}
+        aria-label={t().savedFilter.openLabel}
+        aria-expanded={savedOpen}
+        aria-haspopup="dialog"
+        title={t().savedFilter.openHint}
+        onclick={() => (savedOpen ? closeSaved() : onsaved(true))}
+      >
+        <Icon name="bookmark" />
+      </button>
+      {#if savedOpen}
+        <SavedFilterPopover
+          list={savedFilters}
+          {filter}
+          boundary={savedAnchor}
+          {onrecall}
+          onchange={onsavedchange}
+          onclose={closeSaved}
+        />
+      {/if}
+    </div>
     <span class={reasonOnScreen ? "unseen" : "blocked-note"} id={BLOCKED_ID}>
       {blockedReason ?? ""}
     </span>
@@ -433,6 +483,11 @@
   .empty {
     align-self: center;
     color: var(--muted);
+  }
+
+  // The popover is positioned against this box, as ＋ 絞り込み's is against `.add`.
+  .saved {
+    position: relative;
   }
 
   .actions {

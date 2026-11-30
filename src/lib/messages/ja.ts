@@ -409,6 +409,28 @@ export const ja = {
     unmapped: "未分類",
   },
   /** フィルタ帯 と 値の一覧のポップオーバー (doc-7 §5.2・§5.4). */
+  /** 保存したフィルタ要件 (doc-7 §5.2, decision-13 の 保存したフィルタ要件の追加). */
+  savedFilter: {
+    openLabel: "保存したフィルタ要件",
+    openHint: "名前を付けて保存した絞り込みを呼び出す・保存します",
+    popoverLabel: "保存したフィルタ要件",
+    empty: "保存したフィルタ要件はまだありません。",
+    recallHint: "この組で、いまの絞り込みを置き換えます",
+    overwrite: "上書き",
+    overwriteHint: "いまの絞り込みでこの組を上書きします",
+    rename: "改名",
+    renameLabel: (name: string) => `「${name}」の新しい名前`,
+    renameConfirm: "確定",
+    remove: "削除",
+    removeConfirm: "削除する",
+    removeCancel: "やめる",
+    nameLabel: "名前",
+    namePlaceholder: "新しい名前",
+    save: "保存",
+    saveHint: "いまの絞り込みを、この名前で保存します",
+    nameEmpty: "名前を入れてください。",
+    nameDuplicate: (name: string) => `「${name}」はもう保存されています。`,
+  },
   filter: {
     textLabel: "テキストで絞り込み",
     textPlaceholder: "横断タスクID・title",
