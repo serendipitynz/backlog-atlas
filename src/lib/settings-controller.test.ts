@@ -13,8 +13,11 @@ import type {
   EditorReadiness,
   ExternalProgramReport,
   LoadedSettings,
+  SavedFilter,
   StorageSelection,
 } from "./wire";
+import { DEFAULT_FILTER } from "./filter";
+import { savedFilterFrom } from "./saved-filter";
 
 const DEFAULTS: AppSettings = {
   schema_version: 1,
@@ -56,6 +59,7 @@ function harness(
   let storage: readonly StorageSelection[] = options.storage ?? ["active"];
   const adoptedStorage: StorageSelection[][] = [];
   const adoptedGrid: unknown[] = [];
+  const adoptedSaved: SavedFilter[][] = [];
   /** Resolvers of the probes still in flight, keyed by which probe issued them. */
   const pendingCli: ((value: CliReadiness) => void)[] = [];
   const pendingEditor: ((value: EditorReadiness) => void)[] = [];
@@ -93,6 +97,7 @@ function harness(
       adoptedStorage.push([...next]);
     },
     adoptGridState: (next) => adoptedGrid.push(next),
+    adoptSavedFilters: (next) => adoptedSaved.push(next),
     reconcileWatches: () => {
       reconciles.push(reconciles.length);
       return Promise.resolve();
@@ -117,6 +122,7 @@ function harness(
     reconciles,
     adoptedStorage,
     adoptedGrid,
+    adoptedSaved,
     settle,
     diskNow: () => onDisk.settings,
     setStanding: (text: (() => string) | null) => {
@@ -424,6 +430,50 @@ describe("3 値の保存", () => {
   });
 });
 
+describe("保存したフィルタ要件の保存 (decision-13 の 保存したフィルタ要件の追加 §4)", () => {
+  const one = savedFilterFrom("ui", DEFAULT_FILTER);
+
+  it("最初の読み取りでだけ画面へ渡す", async () => {
+    const h = harness({ onDisk: file({ saved_filters: [one] }) });
+    await h.controller.load();
+    expect(h.adoptedSaved).toEqual([[one]]);
+
+    // 2 回目以降の読み取りは、この画面が直前に行った書込みの答えである（3 値と同じ理由）。
+    await h.controller.storeSavedFilters([]);
+    await h.controller.load();
+    expect(h.adoptedSaved).toHaveLength(1);
+  });
+
+  it("ファイルにキーが無ければ空の一覧を渡す", async () => {
+    const h = harness();
+    await h.controller.load();
+    expect(h.adoptedSaved).toEqual([[]]);
+  });
+
+  it("操作ごとに一覧ごと書き、最後の 1 件を消した空の一覧も書く", async () => {
+    const h = harness();
+    await h.controller.load();
+
+    await h.controller.storeSavedFilters([one]);
+    expect(h.diskNow().saved_filters).toEqual([one]);
+
+    await h.controller.storeSavedFilters([]);
+    expect(h.diskNow().saved_filters).toEqual([]);
+  });
+
+  it("拒まれたら ⑤ 通知 が述べ、通ったら自分の拒否だけを降ろす", async () => {
+    const h = harness({ saveFails: true });
+    await h.controller.load();
+
+    await h.controller.storeSavedFilters([one]);
+    expect(h.notices.at(-1)).toContain("file is newer");
+
+    h.setSaveFails(false);
+    await h.controller.storeSavedFilters([one]);
+    expect(h.notices.at(-1)).toBeNull();
+  });
+});
+
 describe("場所を開く", () => {
   it("受け取られたら null を返す", async () => {
     const h = harness();
@@ -464,6 +514,7 @@ function portsOf(h: ReturnType<typeof harness>) {
     peekStorageFilter: () => ["active"] as readonly StorageSelection[],
     adoptStorageFilter: () => undefined,
     adoptGridState: () => undefined,
+    adoptSavedFilters: () => undefined,
     reconcileWatches: () => Promise.resolve(),
     busy: () => undefined,
   };

@@ -16,6 +16,7 @@
 
 import { DEFAULT_FILTER, type StorageSelection } from "./filter";
 import { msg } from "./messages";
+import { copySavedFilters } from "./saved-filter";
 import { openLocationFailure } from "./settings";
 import { createSettingsWriter, type SettingsChange } from "./settings-write";
 import { DEFAULT_CARD_ORDER, restoredColumns, unreadableDetail, type GridColumn } from "./swimlane";
@@ -28,6 +29,7 @@ import type {
   EditorReadiness,
   ExternalProgramReport,
   LoadedSettings,
+  SavedFilter,
 } from "./wire";
 
 /**
@@ -154,6 +156,8 @@ export interface SettingsControllerPorts {
   adoptStorageFilter: (next: readonly StorageSelection[]) => void;
   /** Hand the 3 値 to the grid, on the first read only ([`adopt`] says why). */
   adoptGridState: (next: GridRowState) => void;
+  /** Hand 保存したフィルタ要件 to the フィルタ帯, on the first read only, for the 3 値's reason. */
+  adoptSavedFilters: (next: SavedFilter[]) => void;
   /**
    * Bring every root's 継続検出 in line with the setting just saved (doc-9 §3.1). Awaited inside the
    * save's guard, because this one *applies* the setting rather than observing the environment.
@@ -242,6 +246,11 @@ export interface SettingsController {
    */
   storeGridState: (next: GridRowState) => Promise<void>;
   /**
+   * Store 保存したフィルタ要件 as the list now stands (decision-13 の 保存したフィルタ要件の追加 §4). A refusal
+   * is a ⑤ 通知, as for the 3 値; the list on screen keeps the change either way.
+   */
+  storeSavedFilters: (next: SavedFilter[]) => Promise<void>;
+  /**
    * 場所を開く (TASK-75): hand the アプリ設定ディレクトリ to the OS's file manager. Resolves with the
    * failure's text, or `null` once the launcher took it — the 設定画面 states it, as it does for 保存,
    * because this モーダル covers the 上部帯 and a 帯 would not be read until it closed.
@@ -295,6 +304,8 @@ export function createSettingsController(
    * refusal down and nothing else.
    */
   let gridStateFailure: (() => string) | null = null;
+  /** The same, for the last failed 保存したフィルタ要件 write. */
+  let savedFiltersFailure: (() => string) | null = null;
 
   const write = createSettingsWriter({
     // **No `untrack` here, where the shell had one** (`history-controller.ts` says the same of its own).
@@ -343,6 +354,7 @@ export function createSettingsController(
         foldedRows: [...next.settings.folded_rows],
         hidden: [...next.settings.hidden_rows],
       });
+      ports.adoptSavedFilters(copySavedFilters(next.settings.saved_filters ?? []));
     }
     if (untouched) {
       ports.adoptStorageFilter(next.settings.default_storage_filter);
@@ -563,6 +575,21 @@ export function createSettingsController(
         ports.notify(null);
       }
       gridStateFailure = null;
+    },
+    async storeSavedFilters(next: SavedFilter[]): Promise<void> {
+      // The whole list, the 3 値's shape: the popover has already changed the screen, and what is written
+      // is the list as it now stands (decision-13 の 保存したフィルタ要件の追加 §4).
+      const failure = await write((current) => ({ ...current, saved_filters: copySavedFilters(next) }));
+      if (failure !== null) {
+        ports.notify(failure);
+        savedFiltersFailure = failure;
+        return;
+      }
+      // Cleared by identity, for `storeGridState`'s reason.
+      if (savedFiltersFailure !== null && ports.standingNotice() === savedFiltersFailure) {
+        ports.notify(null);
+      }
+      savedFiltersFailure = null;
     },
     async openLocation(): Promise<(() => string) | null> {
       try {

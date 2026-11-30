@@ -467,6 +467,12 @@ export function mergeDraft(
   if (editor !== undefined) {
     merged.external_editor = editor;
   }
+  // 保存したフィルタ要件 (decision-13 の 保存したフィルタ要件の追加) has no control in this form, and the
+  // フィルタ帯 behind the open モーダル writes it — the reason the three 再起動をまたぐ保持 values are above.
+  const saved = pick(draft.saved_filters, baseline.saved_filters, next.saved_filters);
+  if (saved !== undefined) {
+    merged.saved_filters = saved;
+  }
   return merged;
 }
 
@@ -503,5 +509,7 @@ function normalize(settings: AppSettings): unknown {
     settings.git_cli ?? null,
     settings.gh_cli ?? null,
     settings.external_editor ?? null,
+    // Absent and empty are one state: the crate skips an empty list rather than writing `[]`.
+    settings.saved_filters ?? [],
   ];
 }
