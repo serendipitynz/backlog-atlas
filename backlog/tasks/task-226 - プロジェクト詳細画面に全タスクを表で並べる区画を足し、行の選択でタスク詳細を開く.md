@@ -1,5 +1,5 @@
 ---
-id: TASK-222
+id: TASK-226
 title: プロジェクト詳細画面に全タスクを表で並べる区画を足し、行の選択でタスク詳細を開く
 status: To Do
 assignee: []
