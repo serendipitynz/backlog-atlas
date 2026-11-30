@@ -2,15 +2,17 @@
   // 保存したフィルタ要件のポップオーバー (doc-7 §5.2). It holds no list of its own: the shell owns the
   // list and writes it to アプリ設定 (decision-13 の 保存したフィルタ要件の追加 §4), and every operation
   // here hands back the list as it now stands. What it does own is the state of a press in progress —
-  // the name being typed, the row being renamed, the row waiting for its second 削除.
+  // the name being typed, the row in 編集モード, the question waiting for its answer.
   import { tick } from "svelte";
   import type { CardFilter } from "../lib/filter";
+  import Icon from "../lib/icons/Icon.svelte";
   import {
     addSavedFilter,
     deleteSavedFilter,
     overwriteSavedFilter,
     renameSavedFilter,
     savedFilterNameProblem,
+    savedFilterNamed,
     type SavedFilterNameProblem,
   } from "../lib/saved-filter";
   import { matchShortcut, textEntryFocused } from "../lib/shortcuts";
@@ -33,36 +35,38 @@
 
   const t = messages();
 
+  type Question = { kind: "remove" | "overwrite"; at: number };
+
   let name = $state("");
-  /** The row being renamed and what its field holds, or `null`. Rows are positions (decision-47). */
-  let renaming = $state<{ at: number; text: string } | null>(null);
-  /** The row whose 削除 has been pressed once (doc-7 §5.2 の 2 段押し), or `null`. */
-  let confirming = $state<number | null>(null);
+  /** The row in 編集モード, or `null`. Rows are positions (decision-47). */
+  let editing = $state<number | null>(null);
+  /**
+   * What that row's field holds. Kept apart from `editing` because the field's binding can still read
+   * after the row has left 編集モード — an Enter straight after an input event — and a field inside
+   * `editing` would then be read off `null`.
+   */
+  let editText = $state("");
+  /** The 確認 standing in place of the popover's body (doc-7 §5.2), or `null`. */
+  let asking = $state<Question | null>(null);
 
   function problemText(problem: SavedFilterNameProblem, typed: string): string {
     return problem === "empty" ? t().savedFilter.nameEmpty : t().savedFilter.nameDuplicate(typed.trim());
   }
 
   let saveProblem = $derived(savedFilterNameProblem(list, name));
+  let overwriteAt = $derived(savedFilterNamed(list, name));
   let renameProblem = $derived(
-    renaming === null ? null : savedFilterNameProblem(list, renaming.text, renaming.at),
+    editing === null ? null : savedFilterNameProblem(list, editText, editing),
   );
 
   const SAVE_BLOCKED_ID = "saved-filter-save-blocked";
   const RENAME_BLOCKED_ID = "saved-filter-rename-blocked";
-
-  function save(): void {
-    if (saveProblem !== null) {
-      return;
-    }
-    onchange(addSavedFilter(list, name, filter));
-    name = "";
-  }
+  const QUESTION_ID = "saved-filter-question";
 
   /**
-   * Every row change below swaps out the control that was just pressed, and a removed element takes
-   * the focus with it — to `body`, outside this popover, where neither typing nor Escape reaches it.
-   * So each one says where the focus goes once the row has redrawn, and the popover itself catches it
+   * Every change below swaps out the control that was just pressed, and a removed element takes the
+   * focus with it — to `body`, outside this popover, where neither typing nor Escape reaches it. So
+   * each one says where the focus goes once the popover has redrawn, and the popover itself catches it
    * when that control is not there.
    */
   async function focusAfter(selector: string | null): Promise<void> {
@@ -75,43 +79,71 @@
     return `li[data-at="${at}"] ${control}`;
   }
 
-  function startRename(at: number): void {
-    confirming = null;
-    renaming = { at, text: list[at].name };
+  // The 確認 opens on its safe answer: an Enter repeated by accident lands on キャンセル.
+  function ask(question: Question): void {
+    asking = question;
+    void focusAfter(".ask button.cancel");
+  }
+
+  // A name another set already has turns 保存 into 上書き of that set (doc-7 §5.2), behind a 確認.
+  function save(): void {
+    if (overwriteAt !== -1) {
+      ask({ kind: "overwrite", at: overwriteAt });
+      return;
+    }
+    if (saveProblem !== null) {
+      return;
+    }
+    onchange(addSavedFilter(list, name, filter));
+    name = "";
+  }
+
+  function startEdit(at: number): void {
+    editing = at;
+    editText = list[at].name;
     void focusAfter(row(at, "input"));
   }
 
   function confirmRename(): void {
-    if (renaming === null || renameProblem !== null) {
+    if (editing === null || renameProblem !== null) {
       return;
     }
-    const at = renaming.at;
-    onchange(renameSavedFilter(list, at, renaming.text));
-    renaming = null;
-    void focusAfter(row(at, "button.name"));
+    const at = editing;
+    onchange(renameSavedFilter(list, at, editText));
+    editing = null;
+    void focusAfter(row(at, "button.edit"));
   }
 
-  function cancelRename(at: number): void {
-    renaming = null;
-    void focusAfter(row(at, "button.name"));
+  function cancelEdit(at: number): void {
+    editing = null;
+    void focusAfter(row(at, "button.edit"));
   }
 
-  // The second press is offered on the safe side: an Enter repeated by accident lands on やめる.
-  function askRemove(at: number): void {
-    renaming = null;
-    confirming = at;
-    void focusAfter(row(at, "button.keep"));
+  function proceed(): void {
+    if (asking === null) {
+      return;
+    }
+    const { kind, at } = asking;
+    asking = null;
+    if (kind === "remove") {
+      editing = null;
+      onchange(deleteSavedFilter(list, at));
+      void focusAfter(null);
+    } else {
+      onchange(overwriteSavedFilter(list, at, filter));
+      name = "";
+      void focusAfter(".new input");
+    }
   }
 
-  function keepRow(at: number): void {
-    confirming = null;
-    void focusAfter(row(at, "button.remove"));
-  }
-
-  function remove(at: number): void {
-    confirming = null;
-    onchange(deleteSavedFilter(list, at));
-    void focusAfter(null);
+  // Answering キャンセル goes back to where the question was asked from, with nothing changed.
+  function back(): void {
+    if (asking === null) {
+      return;
+    }
+    const { kind, at } = asking;
+    asking = null;
+    void focusAfter(kind === "remove" ? row(at, "button.trash") : ".new input");
   }
 
   // 呼び出し is a 閉じる契機 (doc-7 §5.2): one set is all that can be chosen, so the errand is over.
@@ -147,6 +179,8 @@
     return () => document.removeEventListener("pointerdown", outside);
   });
 
+  // While a 確認 stands, Escape answers it rather than closing the layer — the modal's rule for the
+  // question it draws inside itself (doc-11 §7).
   function keydown(event: KeyboardEvent): void {
     const binding = matchShortcut(event, {
       scopes: ["overlay"],
@@ -157,6 +191,10 @@
       return;
     }
     event.stopPropagation();
+    if (asking !== null) {
+      back();
+      return;
+    }
     onclose();
   }
 </script>
@@ -169,97 +207,116 @@
   bind:this={root}
   onkeydown={keydown}
 >
-  {#if list.length === 0}
-    <p class="none"><span class="dash">—</span> {t().savedFilter.empty}</p>
+  {#if asking !== null}
+    {@const subject = list[asking.at]?.name ?? ""}
+    <!-- 確認 is drawn inside the layer that raised it, never as a second layer (doc-7 §2.1). -->
+    <div class="ask">
+      <p class="question" id={QUESTION_ID}>
+        {asking.kind === "remove"
+          ? t().savedFilter.removeQuestion(subject)
+          : t().savedFilter.overwriteQuestion(subject)}
+      </p>
+      <div class="answers">
+        <button type="button" class="plain" aria-describedby={QUESTION_ID} onclick={proceed}
+          >{asking.kind === "remove" ? t().savedFilter.removeConfirm : t().savedFilter.overwriteConfirm}</button
+        >
+        <button type="button" class="plain cancel" aria-describedby={QUESTION_ID} onclick={back}
+          >{t().action.cancel}</button
+        >
+      </div>
+    </div>
   {:else}
-    <ul class="list">
-      <!-- Keyed by position (decision-47): the screen keeps names unique, a hand-edited file need not. -->
-      {#each list as saved, at (at)}
-        <li class="row" data-at={at}>
-          {#if renaming !== null && renaming.at === at}
-            <input
-              type="text"
-              aria-label={t().savedFilter.renameLabel(saved.name)}
-              aria-describedby={renameProblem === null ? undefined : RENAME_BLOCKED_ID}
-              bind:value={renaming.text}
-              onkeydown={(event) => enter(event, confirmRename)}
-            />
-            <button
-              type="button"
-              class="plain"
-              aria-disabled={renameProblem !== null}
-              aria-describedby={renameProblem === null ? undefined : RENAME_BLOCKED_ID}
-              onclick={confirmRename}>{t().savedFilter.renameConfirm}</button
-            >
-            <button type="button" class="plain" onclick={() => cancelRename(at)}
-              >{t().action.cancel}</button
-            >
-            {#if renameProblem !== null}
-              <span class="blocked" id={RENAME_BLOCKED_ID}>{problemText(renameProblem, renaming.text)}</span>
+    {#if list.length === 0}
+      <p class="none"><span class="dash">—</span> {t().savedFilter.empty}</p>
+    {:else}
+      <ul class="list">
+        <!-- Keyed by position (decision-47): the screen keeps names unique, a hand-edited file need not. -->
+        {#each list as saved, at (at)}
+          <li class="row" data-at={at}>
+            {#if editing === at}
+              <input
+                type="text"
+                aria-label={t().savedFilter.renameLabel(saved.name)}
+                aria-describedby={renameProblem === null ? undefined : RENAME_BLOCKED_ID}
+                bind:value={editText}
+                onkeydown={(event) => enter(event, confirmRename)}
+              />
+              <button
+                type="button"
+                class="plain icon confirm"
+                aria-label={t().savedFilter.renameConfirm}
+                title={t().savedFilter.renameConfirm}
+                aria-disabled={renameProblem !== null}
+                aria-describedby={renameProblem === null ? undefined : RENAME_BLOCKED_ID}
+                onclick={confirmRename}><Icon name="check" /></button
+              >
+              <button
+                type="button"
+                class="plain icon trash"
+                aria-label={t().savedFilter.remove(saved.name)}
+                title={t().savedFilter.remove(saved.name)}
+                onclick={() => ask({ kind: "remove", at })}><Icon name="trash" /></button
+              >
+              <button type="button" class="plain" onclick={() => cancelEdit(at)}
+                >{t().action.cancel}</button
+              >
+              {#if renameProblem !== null}
+                <span class="blocked" id={RENAME_BLOCKED_ID}>{problemText(renameProblem, editText)}</span>
+              {/if}
+            {:else}
+              <button
+                type="button"
+                class="name"
+                title={t().savedFilter.recallHint}
+                onclick={() => recall(saved)}>{saved.name}</button
+              >
+              <button
+                type="button"
+                class="plain icon edit"
+                aria-label={t().savedFilter.edit(saved.name)}
+                title={t().savedFilter.editHint}
+                onclick={() => startEdit(at)}><Icon name="pencil" /></button
+              >
             {/if}
-          {:else if confirming === at}
-            <span class="name static">{saved.name}</span>
-            <button type="button" class="plain" onclick={() => remove(at)}
-              >{t().savedFilter.removeConfirm}</button
-            >
-            <button type="button" class="plain keep" onclick={() => keepRow(at)}
-              >{t().savedFilter.removeCancel}</button
-            >
-          {:else}
-            <button
-              type="button"
-              class="name"
-              title={t().savedFilter.recallHint}
-              onclick={() => recall(saved)}>{saved.name}</button
-            >
-            <button
-              type="button"
-              class="plain"
-              title={t().savedFilter.overwriteHint}
-              onclick={() => onchange(overwriteSavedFilter(list, at, filter))}
-              >{t().savedFilter.overwrite}</button
-            >
-            <button type="button" class="plain" onclick={() => startRename(at)}
-              >{t().savedFilter.rename}</button
-            >
-            <button type="button" class="plain remove" onclick={() => askRemove(at)}
-              >{t().savedFilter.remove}</button
-            >
-          {/if}
-        </li>
-      {/each}
-    </ul>
-  {/if}
-
-  <div class="new">
-    <input
-      type="text"
-      aria-label={t().savedFilter.nameLabel}
-      placeholder={t().savedFilter.namePlaceholder}
-      bind:value={name}
-      onkeydown={(event) => enter(event, save)}
-    />
-    <!-- 無効化提示 (doc-11 §5): in place, `aria-disabled`, the reason beside it. -->
-    <button
-      type="button"
-      class="plain"
-      title={t().savedFilter.saveHint}
-      aria-disabled={saveProblem !== null}
-      aria-describedby={saveProblem === null ? undefined : SAVE_BLOCKED_ID}
-      onclick={save}>{t().savedFilter.save}</button
-    >
-    {#if saveProblem !== null}
-      <!-- An empty field is the state the popover opens in, so its reason is kept off screen until
-           something has been typed (doc-11 §8) — and stays reachable through `aria-describedby`. -->
-      <span class={saveProblem === "empty" ? "unseen" : "blocked"} id={SAVE_BLOCKED_ID}
-        >{problemText(saveProblem, name)}</span
-      >
+          </li>
+        {/each}
+      </ul>
     {/if}
-  </div>
 
-  <footer>
-    <button type="button" class="plain" onclick={onclose}>{t().action.close}</button>
-  </footer>
+    <div class="new">
+      <input
+        type="text"
+        aria-label={t().savedFilter.nameLabel}
+        placeholder={t().savedFilter.namePlaceholder}
+        bind:value={name}
+        onkeydown={(event) => enter(event, save)}
+      />
+      {#if overwriteAt !== -1}
+        <button type="button" class="plain" title={t().savedFilter.overwriteHint} onclick={save}
+          >{t().savedFilter.overwrite}</button
+        >
+      {:else}
+        <!-- 無効化提示 (doc-11 §5): in place, `aria-disabled`, the reason beside it. -->
+        <button
+          type="button"
+          class="plain"
+          title={t().savedFilter.saveHint}
+          aria-disabled={saveProblem !== null}
+          aria-describedby={saveProblem === null ? undefined : SAVE_BLOCKED_ID}
+          onclick={save}>{t().savedFilter.save}</button
+        >
+        {#if saveProblem !== null}
+          <!-- The only reason left here is an empty field — the state the popover opens in — so it is
+               kept off screen (doc-11 §8) and stays reachable through `aria-describedby`. -->
+          <span class="unseen" id={SAVE_BLOCKED_ID}>{problemText(saveProblem, name)}</span>
+        {/if}
+      {/if}
+    </div>
+
+    <footer>
+      <button type="button" class="plain" onclick={onclose}>{t().action.close}</button>
+    </footer>
+  {/if}
 </div>
 
 <style lang="scss">
@@ -334,13 +391,6 @@
       background: color-mix(in srgb, var(--fg) 10%, transparent);
     }
 
-    &.static {
-      cursor: default;
-
-      &:hover {
-        background: transparent;
-      }
-    }
   }
 
   // フォーム部品の高さ (doc-11 §2.2), the 1.4rem step the 値一覧 takes.
@@ -372,6 +422,33 @@
     font-size: var(--text-sm);
     white-space: nowrap;
     cursor: pointer;
+  }
+
+  // An アイコンのみのボタン (doc-11 §2.4) in the row's 1.4rem step: square, the figure centred.
+  .plain.icon {
+    display: inline-flex;
+    width: 1.4rem;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .ask {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .question {
+    margin: 0;
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+  }
+
+  .answers {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.3rem;
   }
 
   .new {

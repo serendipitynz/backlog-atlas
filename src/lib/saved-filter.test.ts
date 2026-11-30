@@ -10,6 +10,7 @@ import {
   renameSavedFilter,
   savedFilterFrom,
   savedFilterNameProblem,
+  savedFilterNamed,
 } from "./saved-filter";
 import {
   addCondition,
@@ -163,6 +164,13 @@ describe("名前の条件 (doc-7 §5.2)", () => {
   it("lets a set keep its own name when it is renamed", () => {
     expect(savedFilterNameProblem(list, "ui", 0)).toBeNull();
     expect(savedFilterNameProblem(list, "ui", 1)).toBe("duplicate");
+  });
+
+  it("finds the set 保存 would overwrite by the same match, and none for an empty name", () => {
+    const twins = [...list, { ...list[0] }];
+    expect(savedFilterNamed(twins, " ui ")).toBe(0);
+    expect(savedFilterNamed(list, "UI")).toBe(-1);
+    expect(savedFilterNamed(list, "  ")).toBe(-1);
   });
 
   it("stores the trimmed name", () => {

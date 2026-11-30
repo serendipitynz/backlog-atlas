@@ -11,6 +11,7 @@
  * | 呼び出し | `recallSavedFilter` | the set → a filter that replaces the one in force |
  * | 保存 | `addSavedFilter` | the filter in force → a new set at the end of the list |
  * | 上書き | `overwriteSavedFilter` | the filter in force → the contents of one set, its name kept |
+| 上書きの相手 | `savedFilterNamed` | the set whose name 保存 was given |
  * | 改名 | `renameSavedFilter` | a new name for one set, its contents kept |
  * | 削除 | `deleteSavedFilter` | one set off the list |
  * | 名前の条件 | `savedFilterNameProblem` | 1 字以上・重ならない, after trimming |
@@ -97,6 +98,18 @@ export function savedFilterNameProblem(
     return "empty";
   }
   return list.some((saved, at) => at !== except && saved.name.trim() === trimmed) ? "duplicate" : null;
+}
+
+/**
+ * The position of the set 保存 would overwrite under `name` (doc-7 §5.2), or -1. Matched the way
+ * 名前の条件 matches. The first one wins: the screen keeps names unique, and only a hand-edit leaves two.
+ */
+export function savedFilterNamed(list: readonly SavedFilter[], name: string): number {
+  const trimmed = name.trim();
+  if (trimmed === "") {
+    return -1;
+  }
+  return list.findIndex((saved) => saved.name.trim() === trimmed);
 }
 
 /** 保存: `filter` under `name`, appended. The caller has checked the name. */

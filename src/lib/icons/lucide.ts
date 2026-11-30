@@ -70,6 +70,8 @@ export type IconName =
   | "undo"
   | "refresh-ccw"
   | "bookmark"
+  | "pencil"
+  | "trash"
   | "image"
   | "image-off";
 
@@ -368,6 +370,20 @@ export const ICONS: Record<IconName, readonly IconShape[]> = {
       shape: "path",
       d: "M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z",
     },
+  ],
+  // lucide `pencil` and `trash`: 編集 and 削除 on a 保存したフィルタ要件's row (doc-7 §5.2). No 族
+  // (doc-11 §2.4) — nothing else draws either, and neither has a counterpart differing by direction.
+  pencil: [
+    {
+      shape: "path",
+      d: "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z",
+    },
+    { shape: "path", d: "m15 5 4 4" },
+  ],
+  trash: [
+    { shape: "path", d: "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" },
+    { shape: "path", d: "M3 6h18" },
+    { shape: "path", d: "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" },
   ],
   // lucide `image`.
   image: [
