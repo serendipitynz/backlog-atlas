@@ -1,10 +1,10 @@
 ---
 id: TASK-203
 title: 絞り込み条件に名前を付けて保存し、後から呼び出せるようにする
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-09-05 23:59'
-updated_date: '2026-11-30 07:25'
+updated_date: '2026-11-30 08:53'
 labels:
   - ui
   - swimlane
