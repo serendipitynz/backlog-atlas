@@ -14,6 +14,7 @@
     conditionValueLabel,
     hasCondition,
     setPeriodEnd,
+    setRelativeStart,
     toggleCondition,
     typeLabel,
     facetLabel,
@@ -185,7 +186,7 @@
   function applyRelative(): void {
     const day = relativeStart(count, unit, new Date());
     if (day !== null) {
-      onchange(setPeriodEnd(filter, "from", day));
+      onchange(setRelativeStart(filter, { count, unit }, day));
     }
   }
 

@@ -36,6 +36,7 @@
  */
 
 import { msg } from "./messages";
+import type { PeriodUnit } from "./wire";
 
 /**
  * Minutes **east** of UTC at a given instant — the sign convention of the offset as it is written
@@ -49,9 +50,10 @@ export type ZoneOffset = (instant: Date) => number;
 /** The zone the app actually runs in. The only caller that reads it is a default argument below. */
 export const SYSTEM_ZONE: ZoneOffset = (instant) => -instant.getTimezoneOffset();
 
-/** The units 相対指定 offers, in the order the control lists them. */
-export type PeriodUnit = "day" | "week" | "month";
+// `PeriodUnit` is declared in `wire.ts`: a 保存したフィルタ要件 persists the unit of a 相対指定.
+export type { PeriodUnit };
 
+/** The units 相対指定 offers, in the order the control lists them. */
 export const PERIOD_UNITS: readonly PeriodUnit[] = ["day", "week", "month"];
 
 /** The screen's word for each unit. */
