@@ -783,7 +783,7 @@
     // A one-shot animation on a class that leaves, never a standing `transition`: a standing one
     // would also animate every theme switch.
     &.landed {
-      animation: landed-fade 1.6s ease-out both;
+      animation: landed-fade var(--motion-emphasis) var(--motion-ease) both;
     }
   }
 

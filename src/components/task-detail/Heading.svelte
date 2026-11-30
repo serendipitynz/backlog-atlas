@@ -611,7 +611,9 @@
 
     &.fading {
       color: inherit;
-      transition: color var(--copy-fade) ease;
+      // The time stays the script's (doc-11 §16.3); the easing is the token, which is what lets
+      // 動きを減らす設定 hold the colour and then cut it instead of fading it (§16.5).
+      transition: color var(--copy-fade) var(--motion-ease);
     }
   }
 
