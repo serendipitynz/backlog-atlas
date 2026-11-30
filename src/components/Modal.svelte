@@ -36,6 +36,7 @@
   import type { Availability } from "../lib/availability";
   import { AVAILABLE } from "../lib/availability";
   import Icon from "../lib/icons/Icon.svelte";
+  import { fade } from "../lib/motion";
   import {
     discardConfirmClose,
     discardConfirmKeep,
@@ -146,8 +147,25 @@
 
   // Restoring the opener belongs to unmounting rather than to `onclose`: every way this modal can go —
   // its own 閉じる, Escape, and the shell dropping it for a reason of its own — ends here, and only here.
+  //
+  // **Or as the フェード out begins** (doc-11 §16.1), which is the same moment for every one of those
+  // routes. Unmounting waits for the fade, and the layer is `inert` while it plays, so focus would sit
+  // on nothing for its length; given back at the start, a key pressed meanwhile reaches the opener.
+  // The unmount still restores when no fade ran — and only then, so a press made during the fade is
+  // not pulled back at its end.
+  let restored = false;
+
+  function restoreOpener(): void {
+    restored = true;
+    opener?.focus();
+  }
+
   $effect(() => {
-    return () => opener?.focus();
+    return () => {
+      if (!restored) {
+        opener?.focus();
+      }
+    };
   });
 
   function keydown(event: KeyboardEvent): void {
@@ -199,7 +217,7 @@
      that is the pointer half of フォーカスを内側に留める, and it is why there is no click-to-close here:
      a stray press on the backdrop would throw away a half-filled registration, and doc-7 §2.1 already
      gives a way out that cannot be pressed by accident (Escape). -->
-<div class="backdrop">
+<div class="backdrop" transition:fade onoutrostart={restoreOpener}>
   <!-- The keys are answered on the dialog box rather than on the backdrop: focus is inside it while the
        modal is up (that is what the trap is for), so every press passes through here on its way out. -->
   <div
