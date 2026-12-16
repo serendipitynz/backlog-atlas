@@ -264,6 +264,7 @@ export const EN: Catalog = {
     totalsLanes: (shown: number, total: number) => ` · ${shown} / ${total} projects`,
     laneGroupCell: (label: string) => `the ${label} cell`,
     laneGroupUnmapped: (label: string) => `the ${label} section`,
+    laneGroupTable: "the table",
     lanePosition: (position: number, total: number) => `${position} / ${total}`,
     laneAbsent:
       "This task is not on the swimlane as it now stands (its row is hidden, its root is unreadable, " +
@@ -640,6 +641,7 @@ export const EN: Catalog = {
       documents: "Documents",
       milestones: "Milestones",
       decisions: "Decisions",
+      allTasks: "All Tasks",
       newTask: "New task",
     },
     issueBusy: "An issue is in progress",
@@ -723,7 +725,6 @@ export const EN: Catalog = {
       `${detail}. It was abandoned without starting the CLI (pre-update conflict). ` +
       "The latest has been re-read, so check the content and try again",
     sectionsLabel: "Sections",
-    taskCount: (n: number) => `Tasks ${n}`,
     countUnreadable: "No count: the root cannot be read",
     toLane: "To this project's lane",
     sectionUnreadable:
@@ -881,6 +882,26 @@ export const EN: Catalog = {
     configDefaultStatus: "— (use the default status in config.yml)",
     unset: "— (unset)",
     labelNote: "A label containing a comma cannot be registered.",
+  },
+  taskTable: {
+    count: (n: number) => pluralize(n, { one: `${n} task`, other: `${n} tasks` }),
+    columnsToggle: "Columns",
+    inconsistentColumn: "Inconsistent",
+    column: {
+      id: "ID",
+      title: "Title",
+      status: "Status",
+      priority: "Priority",
+      type: "Type",
+      labels: "Labels",
+      assignee: "Assignee",
+      milestone: "Milestone",
+      updated: "Updated",
+      storage: "Storage",
+    },
+    sortBy: (label: string) => `Sort by ${label}`,
+    sortReverse: (label: string) => `Reverse the order of ${label}`,
+    noTasks: "This project has no tasks.",
   },
   mark: {
     reasonSeparator: " / ",

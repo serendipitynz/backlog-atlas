@@ -151,11 +151,11 @@ export function priorityRank(priority: string | null): number {
   return PRIORITY_RANK[priority.trim().toLowerCase()] ?? 0;
 }
 
-type Comparator = (a: TaskView, b: TaskView) => number;
+export type Comparator = (a: TaskView, b: TaskView) => number;
 
 /** 昇順 as `1`, 降順 as `-1` — the sign every rule below multiplies its ascending answer by. */
-const ASC = 1;
-const DESC = -1;
+export const ASC = 1;
+export const DESC = -1;
 
 /**
  * Compare a key that a task may not carry at all, with the absent one **always last** whichever
@@ -163,7 +163,7 @@ const DESC = -1;
  * values: 欠落は値ではない, so reversing must not float it to the top — a task with no ordinal has
  * not been placed, and a task with no date is not the oldest one.
  */
-function byOptional<T>(
+export function byOptional<T>(
   read: (view: TaskView) => T | null,
   compare: (a: T, b: T) => number,
   direction: number,
@@ -188,7 +188,7 @@ function byPriority(direction: number): Comparator {
   return (a, b) => direction * (priorityRank(a.task.priority) - priorityRank(b.task.priority));
 }
 
-function compareText(a: string, b: string): number {
+export function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
@@ -752,7 +752,7 @@ export interface LaneNeighbours {
    * canonical column), but it is the run of cards the task is actually shown in — so moving through
    * it is the same operation, and naming it apart keeps the position label honest.
    */
-  group: { kind: "column"; column: StatusColumn } | { kind: "unmapped" };
+  group: { kind: "column"; column: StatusColumn } | { kind: "unmapped" } | { kind: "table" };
   /** 1-based position within the group, and how many cards it holds — doc-8 §2.2's 位置表示. */
   position: number;
   total: number;
@@ -812,9 +812,14 @@ export function laneNeighbours(
  */
 export function laneGroupLabel(group: LaneNeighbours["group"]): string {
   const text = msg().swimlane;
-  return group.kind === "column"
-    ? text.laneGroupCell(CANONICAL_COLUMN_LABEL[group.column])
-    : text.laneGroupUnmapped(unmappedLabel());
+  switch (group.kind) {
+    case "column":
+      return text.laneGroupCell(CANONICAL_COLUMN_LABEL[group.column]);
+    case "unmapped":
+      return text.laneGroupUnmapped(unmappedLabel());
+    case "table":
+      return text.laneGroupTable;
+  }
 }
 
 /**
