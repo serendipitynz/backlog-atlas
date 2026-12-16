@@ -55,12 +55,7 @@ export const DEFAULT_TASK_TABLE: TaskTableState = {
   descending: false,
 };
 
-/**
- * Read the stored values the way decision-13 の タスク表の表示列と並べ替えの追加 §3 says: the fixed
- * columns are drawn even when the file left them out, the set is put in the table's order once each,
- * and a sort on a column that is not drawn reads as the 既定 — the same rule `withColumn` applies
- * when the user hides the column the rows are ordered by.
- */
+/** The stored values as the screen holds them (decision-13 の タスク表の表示列と並べ替えの追加 §3). */
 export function restoredTaskTable(stored: {
   task_table_columns: readonly TaskTableColumn[];
   task_table_sort: TaskTableColumn;
@@ -76,12 +71,7 @@ export function restoredTaskTable(stored: {
   return { columns, sort: stored.task_table_sort, descending: stored.task_table_descending };
 }
 
-/**
- * Show or hide one column. A fixed column is left as it is — the control does not list it, so a call
- * naming one is not a request this function should honour. Hiding the column the rows are ordered by
- * returns 表の並べ替え to the 既定, because an order decided by a column that is not on screen cannot
- * be read off the table (doc-10 §11).
- */
+/** Show or hide one column (doc-10 §11 の 表示列). */
 export function withColumn(
   state: TaskTableState,
   column: TaskTableColumn,
@@ -99,7 +89,7 @@ export function withColumn(
   return { ...state, columns };
 }
 
-/** A press on a column heading: the same column turns the direction round, another one starts at 昇順. */
+/** A press on a column heading (doc-10 §11 の 表の並べ替え). */
 export function sortedBy(state: TaskTableState, column: TaskTableColumn): TaskTableState {
   if (state.sort === column) {
     return { ...state, descending: !state.descending };
@@ -134,11 +124,7 @@ function cached<T>(read: (view: TaskView) => T): (view: TaskView) => T {
   };
 }
 
-/**
- * What one column compares, 昇順. Every key a task may lack is `null` to `byOptional`, so the absent
- * value stays last in both directions (doc-10 §11). priority never reads as `null`, for doc-7 §5.4's
- * reason: 段なし is the lowest of four steps, not a missing key, so it follows the direction.
- */
+/** What one column compares, 昇順 (doc-10 §11 の 表の並べ替え; priority: doc-7 §5.4). */
 function columnComparator(column: TaskTableColumn, direction: number): Comparator {
   switch (column) {
     case "id":
@@ -182,20 +168,14 @@ function columnComparator(column: TaskTableColumn, direction: number): Comparato
   }
 }
 
-/**
- * The rows in 表の並べ替え's order. Equal rows fall back to ID's 昇順, and rows equal on that too keep
- * the read order — `Array.prototype.sort` is stable, the same last step doc-7 §5.4 relies on.
- */
+/** The rows in 表の並べ替え's order (doc-10 §11). The last tie keeps the read order: the sort is stable. */
 export function taskTableRows(tasks: readonly TaskView[], state: TaskTableState): TaskView[] {
   const chosen = columnComparator(state.sort, state.descending ? DESC : ASC);
   const byId = columnComparator("id", ASC);
   return [...tasks].sort((a, b) => chosen(a, b) || byId(a, b));
 }
 
-/**
- * 前後移動 within the タスク表 (doc-8 §2.2): the rows as ordered, with the table as the group. `null`
- * when the task is not one of the rows — the panel then states that it has no position here.
- */
+/** 前後移動 within the タスク表 (doc-8 §2.2). */
 export function tableNeighbours(
   rows: readonly TaskView[],
   sourcePath: string,
