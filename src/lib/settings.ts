@@ -436,6 +436,18 @@ export function mergeDraft(
     ),
     folded_rows: pick(draft.folded_rows, baseline.folded_rows, next.folded_rows),
     hidden_rows: pick(draft.hidden_rows, baseline.hidden_rows, next.hidden_rows),
+    // 表示列 and 表の並べ替え (doc-10 §11): no control here either, and the タスク表 writes them.
+    task_table_columns: pick(
+      draft.task_table_columns,
+      baseline.task_table_columns,
+      next.task_table_columns,
+    ),
+    task_table_sort: pick(draft.task_table_sort, baseline.task_table_sort, next.task_table_sort),
+    task_table_descending: pick(
+      draft.task_table_descending,
+      baseline.task_table_descending,
+      next.task_table_descending,
+    ),
     // 注意の抑止 (decision-45 §6). Here for the same reason as the three above *and* one of its own:
     // the form has a control for it, and the 注意 layer's tick writes it from outside the form.
     suppress_frontmatter_notice: pick(
@@ -504,6 +516,9 @@ function normalize(settings: AppSettings): unknown {
     settings.collapsed_columns,
     settings.folded_rows,
     settings.hidden_rows,
+    settings.task_table_columns,
+    settings.task_table_sort,
+    settings.task_table_descending,
     settings.suppress_frontmatter_notice,
     settings.backlog_cli ?? null,
     settings.git_cli ?? null,

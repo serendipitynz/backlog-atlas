@@ -227,6 +227,23 @@ export type StatusColumn = "toDo" | "inProgress" | "inReview" | "done";
  */
 export type GridColumn = StatusColumn | "unmapped";
 
+/**
+ * A column of the タスク表 (doc-10 §11) that 表示列 can name and 表の並べ替え can order by. A wire value
+ * because アプリ設定 persists both (`task_table_columns`, `task_table_sort`). The ⚠️ column is not a
+ * member: it is always drawn and never ordered by.
+ */
+export type TaskTableColumn =
+  | "id"
+  | "title"
+  | "status"
+  | "priority"
+  | "type"
+  | "labels"
+  | "assignee"
+  | "milestone"
+  | "updated"
+  | "storage";
+
 export type StatusDeclaration = "declared" | "draft" | "undeclared" | "noDeclaredSet";
 
 export interface StatusMapping {
@@ -974,6 +991,14 @@ export interface AppSettings {
   collapsed_columns: GridColumn[];
   folded_rows: string[];
   hidden_rows: string[];
+  /**
+   * 表示列 and 表の並べ替え (doc-10 §11), as the file holds them. A hand-edited file may leave out ID or
+   * title, or order by a column it does not show; `restoredTaskTable` (`task-table.ts`) reads both the
+   * way decision-13 の タスク表の表示列と並べ替えの追加 §3 says, and this declaration does not.
+   */
+  task_table_columns: TaskTableColumn[];
+  task_table_sort: TaskTableColumn;
+  task_table_descending: boolean;
   /**
    * 注意の抑止 (decision-45 §6, doc-11 §15): whether frontmatter の注意 has been turned off for good.
    * Present rather than optional — the crate writes it on every save, and a missing key loads as
