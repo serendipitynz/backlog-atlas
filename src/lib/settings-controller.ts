@@ -19,6 +19,7 @@ import { msg } from "./messages";
 import { copySavedFilters } from "./saved-filter";
 import { openLocationFailure } from "./settings";
 import { createSettingsWriter, type SettingsChange } from "./settings-write";
+import { DEFAULT_TASK_TABLE, restoredTaskTable, type TaskTableState } from "./task-table";
 import { DEFAULT_CARD_ORDER, restoredColumns, unreadableDetail, type GridColumn } from "./swimlane";
 import type {
   AppSettings,
@@ -100,6 +101,11 @@ export interface SettingsState {
    */
   cardOrderFailure: (() => string) | null;
   /**
+   * 表示列 and 表の並べ替え (doc-10 §11) in force. State rather than read off `loaded` for 並び順's
+   * reason: the table changes on the press, and a refused write costs the persistence only.
+   */
+  taskTable: TaskTableState;
+  /**
    * 注意の抑止 (decision-45 §6): whether frontmatter の注意 has been turned off. Held here as well as in
    * the file because every read has to bring it back — the layer's own tick and the 設定画面's control
    * write the same value, and this is what both of them are read from.
@@ -119,6 +125,7 @@ export function initialSettingsState(): SettingsState {
     placementFailure: null,
     cardOrder: DEFAULT_CARD_ORDER,
     cardOrderFailure: null,
+    taskTable: DEFAULT_TASK_TABLE,
     noticeSuppressed: false,
   };
 }
@@ -250,6 +257,8 @@ export interface SettingsController {
    * is a ⑤ 通知, as for the 3 値; the list on screen keeps the change either way.
    */
   storeSavedFilters: (next: SavedFilter[]) => Promise<void>;
+  /** Store 表示列 and 表の並べ替え (doc-10 §11) as they now stand; a refusal is a ⑤ 通知. */
+  applyTaskTable: (next: TaskTableState) => Promise<void>;
   /**
    * 場所を開く (TASK-75): hand the アプリ設定ディレクトリ to the OS's file manager. Resolves with the
    * failure's text, or `null` once the launcher took it — the 設定画面 states it, as it does for 保存,
@@ -306,6 +315,7 @@ export function createSettingsController(
   let gridStateFailure: (() => string) | null = null;
   /** The same, for the last failed 保存したフィルタ要件 write. */
   let savedFiltersFailure: (() => string) | null = null;
+  let taskTableFailure: (() => string) | null = null;
 
   const write = createSettingsWriter({
     // **No `untrack` here, where the shell had one** (`history-controller.ts` says the same of its own).
@@ -341,6 +351,10 @@ export function createSettingsController(
     const untouched = sameStorage(ports.peekStorageFilter(), previous);
     const previousOrder = state.loaded?.settings.default_card_order ?? DEFAULT_CARD_ORDER;
     const orderUntouched = state.cardOrder === previousOrder;
+    // Untouched in the 並び順 sense: a press made while the first read was in flight is newer than it.
+    const previousTable =
+      state.loaded === null ? DEFAULT_TASK_TABLE : restoredTaskTable(state.loaded.settings);
+    const tableUntouched = JSON.stringify(state.taskTable) === JSON.stringify(previousTable);
     const first = state.loaded === null;
     state.loaded = next;
     if (first) {
@@ -361,6 +375,9 @@ export function createSettingsController(
     }
     if (orderUntouched) {
       state.cardOrder = next.settings.default_card_order;
+    }
+    if (tableUntouched) {
+      state.taskTable = restoredTaskTable(next.settings);
     }
     // Taken from **every** read, unlike 既定の保存区分 and 既定の並び順 above (this file's own note on
     // those two): they are *initial* values a live screen may have moved on from, while 注意の抑止 is
@@ -575,6 +592,25 @@ export function createSettingsController(
         ports.notify(null);
       }
       gridStateFailure = null;
+    },
+    async applyTaskTable(next: TaskTableState): Promise<void> {
+      state.taskTable = next;
+      const failure = await write((current) => ({
+        ...current,
+        task_table_columns: [...next.columns],
+        task_table_sort: next.sort,
+        task_table_descending: next.descending,
+      }));
+      if (failure !== null) {
+        ports.notify(failure);
+        taskTableFailure = failure;
+        return;
+      }
+      // Cleared by identity, for `storeGridState`'s reason.
+      if (taskTableFailure !== null && ports.standingNotice() === taskTableFailure) {
+        ports.notify(null);
+      }
+      taskTableFailure = null;
     },
     async storeSavedFilters(next: SavedFilter[]): Promise<void> {
       // The whole list, the 3 値's shape: the popover has already changed the screen, and what is written
