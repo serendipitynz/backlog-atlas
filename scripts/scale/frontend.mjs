@@ -60,12 +60,13 @@ async function loadModules() {
     logLevel: "warn",
     server: { middlewareMode: true },
   });
-  const [swimlane, filter, fixtures] = await Promise.all([
+  const [swimlane, filter, fixtures, taskTable] = await Promise.all([
     server.ssrLoadModule("/src/lib/swimlane.ts"),
     server.ssrLoadModule("/src/lib/filter.ts"),
     server.ssrLoadModule("/src/lib/fixtures.ts"),
+    server.ssrLoadModule("/src/lib/task-table.ts"),
   ]);
-  return { server, swimlane, filter, fixtures };
+  return { server, swimlane, filter, fixtures, taskTable };
 }
 
 /**
@@ -118,7 +119,7 @@ function timed(runs, body) {
   return median(times);
 }
 
-function measure({ swimlane, filter, fixtures }, { roots, perRoot }) {
+function measure({ swimlane, filter, fixtures, taskTable }, { roots, perRoot }) {
   const order = [];
   const loads = new Map();
   for (let r = 0; r < roots; r++) {
@@ -144,12 +145,33 @@ function measure({ swimlane, filter, fixtures }, { roots, perRoot }) {
     swimlane.swimlaneTotals(rows, order.length);
   });
 
+  // The タスク表 (doc-10 §11) orders one project's tasks, on each read of that project and each heading
+  // press. Every column is timed and the slowest reported, since which one is open is the user's.
+  const oneRoot = loads.get(order[0]).project.tasks;
+  const tableSort = Math.max(
+    ...taskTable.TASK_TABLE_COLUMNS.map((column) =>
+      timed(RUNS, () =>
+        taskTable.taskTableRows(oneRoot, {
+          columns: [...taskTable.TASK_TABLE_COLUMNS],
+          sort: column,
+          descending: false,
+        }),
+      ),
+    ),
+  );
+
   // The parse the WebView pays before any of the above can run. It is a floor on what the boundary
   // costs, not a measurement of the boundary: the IPC transfer itself is not measured anywhere here.
   const payload = JSON.stringify([...loads.values()].map((load) => load.project));
   const parse = timed(RUNS, () => JSON.parse(payload));
 
-  return { total: roots * perRoot, recompute, parse, payloadKb: Math.round(payload.length / 1024) };
+  return {
+    total: roots * perRoot,
+    recompute,
+    tableSort,
+    parse,
+    payloadKb: Math.round(payload.length / 1024),
+  };
 }
 
 export async function measureFrontend() {
@@ -157,10 +179,11 @@ export async function measureFrontend() {
   try {
     console.log("--- フロントエンド再計算時間 (Node/V8。WebKit では測っていない) ---");
     for (const scale of SCALES) {
-      const { total, recompute, parse, payloadKb } = measure(modules, scale);
+      const { total, recompute, tableSort, parse, payloadKb } = measure(modules, scale);
       console.log(
         `roots=${String(scale.roots).padEnd(3)} perRoot=${String(scale.perRoot).padEnd(5)}` +
           ` tasks=${String(total).padEnd(6)} recompute=${recompute.toFixed(2).padStart(7)}ms` +
+          ` tableSort(1 root)=${tableSort.toFixed(2).padStart(7)}ms` +
           ` jsonParse=${parse.toFixed(2).padStart(7)}ms payload=${String(payloadKb).padStart(6)}KB`,
       );
     }
