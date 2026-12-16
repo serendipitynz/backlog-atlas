@@ -34,13 +34,16 @@
   // 区画コンポーネント (TASK-106). doc-10 §1 の 5 区画に 1 つずつで、被せ層 はどの区画にも属さないので
   // 別に 1 つ。状態はこのファイルが持ち、子は値と入力の受け渡しだけを持つ — 区画切替が入力を落とさない
   // のはそれが理由である (m-1 TASK-55, AC #2)。
+  import AllTasksSection from "./project-detail/AllTasksSection.svelte";
   import CreateLayer from "./project-detail/CreateLayer.svelte";
   import DecisionsSection from "./project-detail/DecisionsSection.svelte";
   import DocumentsSection from "./project-detail/DocumentsSection.svelte";
   import MilestonesSection from "./project-detail/MilestonesSection.svelte";
   import NewTaskSection from "./project-detail/NewTaskSection.svelte";
   import OverviewSection from "./project-detail/OverviewSection.svelte";
-  import { fileInconsistencyReasons } from "../lib/mark";
+  import { fileInconsistencyReasons, type VersionConflict } from "../lib/mark";
+  import { fade, slideFromRight } from "../lib/motion";
+  import type { TaskTableState } from "../lib/task-table";
   import { rereadRootLabel } from "../lib/external-editor";
   import type { DiscardAnswers } from "../lib/edit";
   import { messages } from "../lib/messages-context";
@@ -116,6 +119,7 @@
   import type {
     CliReadiness,
     Decision,
+    DetailPlacement,
     Document,
     Milestone,
     ProjectEntry,
@@ -197,6 +201,31 @@
      * reaching every project sits on a screen about one.
      */
     menu: Snippet;
+    /**
+     * すべてのタスク区画 (doc-10 §11). The rows arrive ordered, because the shell's 前後移動 walks the same
+     * list; the table's two アプリ設定 values come down and go back up for the same reason the 3 値 do.
+     */
+    taskRows: readonly TaskView[];
+    taskTable: TaskTableState;
+    ontaskTable: (next: TaskTableState) => void;
+    /** The task the shell's detail panel has open, when it is one of this project's; else `null`. */
+    openTaskPath: string | null;
+    conflictOf: (view: TaskView) => VersionConflict | null;
+    /** A row was pressed. The shell's `open`, which asks first when the panel holds 未保存入力. */
+    onopenTask: (view: TaskView) => void;
+    /**
+     * The shell's タスク詳細 (doc-8), drawn here while すべてのタスク is open and one of this project's
+     * tasks is selected — one panel for both screens (doc-10 §11). `placement` decides where.
+     */
+    taskPanel: Snippet;
+    placement: DetailPlacement;
+    /** Which 区画 is open, so the shell can tell whether its panel is on screen (decision-45 §1). */
+    onsection: (section: DetailSection) => void;
+    /**
+     * Leaving すべてのタスク takes the panel off screen and its 編集セッション with it, so the shell
+     * asks first when it holds 未保存入力 (doc-10 §11). `proceed` switches 区画.
+     */
+    onleaveTasks: (proceed: () => void) => void;
   }
 
   let {
@@ -220,12 +249,35 @@
     onreread,
     watchStopped,
     menu,
+    taskRows,
+    taskTable,
+    ontaskTable,
+    openTaskPath,
+    conflictOf,
+    onopenTask,
+    taskPanel,
+    placement,
+    onsection,
+    onleaveTasks,
   }: Props = $props();
 
   /** The 文言表 in force, read through the accessor so a 表示言語 change redraws this screen. */
   const t = messages();
 
   let section = $state<DetailSection>("overview");
+  $effect(() => onsection(section));
+
+  /** 区画切替. Leaving すべてのタスク goes through the shell, which owns the panel it takes away. */
+  function chooseSection(next: DetailSection): void {
+    if (next === section) {
+      return;
+    }
+    if (section === "allTasks") {
+      onleaveTasks(() => (section = next));
+      return;
+    }
+    section = next;
+  }
 
   let project = $derived(load?.state === "loaded" ? load.project : null);
   /** ルート読取不能 (doc-10 §8). The 概要区画 still draws from the 台帳エントリ; every 区画 that reads
@@ -1509,12 +1561,11 @@
     </nav>
     <span class="slug">{entry.slug}</span>
     <span class="counts">
+      <!-- 状態文だけ (doc-10 §3)。件数は 2026-12-17 にタスクの分も区画ナビの括弧へ移った (TASK-226) —
+           読めていないことと読取不能であることは、括弧を出さないことでしか区画ナビが述べないので、
+           文で書き分ける場所としてここに残る。 -->
       {#if project !== null}
-        <!-- タスクの件数だけ (doc-10 §3・§10)。文書・マイルストーン は 2026-08-13 に区画ナビの括弧へ
-             移った (TASK-118)。タスクがここに残るのは、この画面に タスク の区画が無いためで、移す
-             先が無い — 区画ナビの括弧は「その区画の一覧が何件持っているか」であって、区画を持たない
-             ものの件数を置ける場所ではない。 -->
-        {t().projectDetail.taskCount(project.tasks.length)}
+        <!-- Nothing to say once the read is in. -->
       {:else if unreadable !== null}
         <span class="unreadable-count">{t().projectDetail.countUnreadable}</span>
       {:else}
@@ -1544,7 +1595,7 @@
           type="button"
           class:current={section === item}
           aria-current={section === item ? "true" : undefined}
-          onclick={() => (section = item)}
+          onclick={() => chooseSection(item)}
         >
           <!-- 件数は括弧で label の隣に出す (doc-10 §1, TASK-118)。`null` のときは括弧ごと出さない —
                概要 と 新規タスク には数える対象が無く、読み取りが済むまでは件数そのものが無い。
@@ -1558,7 +1609,10 @@
     <!-- 一覧列を持つ 3 区画 (doc-10 §1/§5/§6/§10) では、パネルはスクローラを 2 列へ譲る。 -->
     <div
       class="panel"
-      class:split={section === "documents" || section === "milestones" || section === "decisions"}
+      class:split={section === "documents" ||
+        section === "milestones" ||
+        section === "decisions" ||
+        section === "allTasks"}
       class:issue-row={section === "newTask" && taskFormShown}
     >
       {#if message !== null}
@@ -1675,6 +1729,29 @@
           {onopenlink}
           {readimage}
         />
+      {:else if section === "allTasks"}
+        <!-- すべてのタスク区画 (doc-10 §11): the タスク表, and the shell's タスク詳細 placed as the swimlane
+             places it (doc-8 §2.1) — beside the table, over this screen's body, or instead of the table.
+             The 区画ナビ stays in all three, which is what lets a reader leave through it. -->
+        <div class="tasks-layout">
+          {#if placement !== "full" || openTaskPath === null}
+            <AllTasksSection
+              {project}
+              {unreadableNote}
+              rows={taskRows}
+              table={taskTable}
+              openPath={openTaskPath}
+              {conflictOf}
+              onselect={onopenTask}
+              ontable={ontaskTable}
+            />
+          {/if}
+          {#if placement === "sidebar" && openTaskPath !== null}
+            <div class="side-slot" transition:slideFromRight>{@render taskPanel()}</div>
+          {:else if placement === "full" && openTaskPath !== null}
+            {@render taskPanel()}
+          {/if}
+        </div>
       {:else}
         <NewTaskSection
           {unreadableNote}
@@ -1693,6 +1770,11 @@
         />
       {/if}
     </div>
+    {#if section === "allTasks" && placement === "modal" && openTaskPath !== null}
+      <!-- 中央モーダル (doc-8 §2.1) over this screen's body — the 区画ナビ and the table — and not over
+           the ヘッダ行 or the 上部帯, which is where the 破棄前確認 is answered (doc-10 §11). -->
+      <div class="modal-layer" transition:fade>{@render taskPanel()}</div>
+    {/if}
   </div>
 </div>
 
@@ -1796,6 +1878,33 @@
     display: flex;
     flex: 1;
     min-height: 0;
+    // The 中央モーダル's layer is positioned against this box (doc-10 §11), as the swimlane's is against
+    // its own body.
+    position: relative;
+  }
+
+  // すべてのタスク区画 (doc-10 §11): the table and, in 併置サイドバー, the panel beside it.
+  .tasks-layout {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .side-slot {
+    display: flex;
+    flex: none;
+    min-height: 0;
+  }
+
+  .modal-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background: color-mix(in srgb, var(--fg) 28%, transparent);
   }
 
   .sections {

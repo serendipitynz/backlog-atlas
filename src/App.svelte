@@ -147,6 +147,8 @@
   } from "./lib/filter";
   import { lastCondition, removeLastCondition } from "./lib/token";
   import { recallSavedFilter } from "./lib/saved-filter";
+  import { tableNeighbours, taskTableRows } from "./lib/task-table";
+  import type { DetailSection } from "./lib/project-detail";
   import {
     CANONICAL_COLUMN_LABEL,
     buildSwimlane,
@@ -574,6 +576,30 @@
    * every 区画 including 概要, whose input goes to `projects.toml` (PR #157 1R [P2]).
    */
   let projectSelection = $state<{ target: OpenTarget; dirty: boolean } | null>(null);
+  /** Which 区画 プロジェクト詳細画面 has open, as it reports it — `null` while that screen is not up. */
+  let projectSection = $state<DetailSection | null>(null);
+  /**
+   * The タスク表's rows (doc-10 §11), ordered here rather than in the screen because 前後移動 walks the
+   * same list (doc-8 §2.2): one ordering, read by the table and by the panel's neighbours alike.
+   */
+  let taskTableRowsShown = $derived.by(() => {
+    if (screen !== "project" || detailSlug === null) {
+      return [];
+    }
+    const snapshot = workspace.snapshotOf(detailSlug);
+    return snapshot === null ? [] : taskTableRows(snapshot.tasks, settingsState.taskTable);
+  });
+  /**
+   * Whether the detail panel is on screen inside すべてのタスク (doc-10 §11): that 区画 is open and the
+   * open task is one of this project's. A task of another project stays selected — the swimlane still
+   * shows it — but is not drawn here.
+   */
+  let tablePanelOn = $derived(
+    screen === "project" &&
+      projectSection === "allTasks" &&
+      selectedRef !== null &&
+      selectedRef.slug === detailSlug,
+  );
   let selectedWatchStopped = $derived(
     selectedRef !== null && unwatchedRows.includes(selectedRef.slug),
   );
@@ -750,7 +776,13 @@
    * built rows, so the move follows the grid as filtered and ordered on screen; `null` while the grid
    * is not showing the task, which the panel states instead of offering a move.
    */
-  let neighbours = $derived(selectedRef === null ? null : laneNeighbours(rows, selectedRef));
+  let neighbours = $derived(
+    selectedRef === null
+      ? null
+      : tablePanelOn
+        ? tableNeighbours(taskTableRowsShown, selectedRef.sourcePath)
+        : laneNeighbours(rows, selectedRef),
+  );
   /** The バージョン不整合 record for the open task, so the panel shows what its card shows. */
   let selectedConflict = $derived(
     selectedRef === null
@@ -798,7 +830,7 @@
    * being drawn at all, and `selectedRef` alone outlives the read that resolved it.
    */
   let openTarget = $derived<OpenTarget | null>(
-    screen === "project"
+    screen === "project" && !tablePanelOn
       ? (projectSelection?.target ?? null)
       : shown === null
         ? null
@@ -809,7 +841,9 @@
    * state: プロジェクト詳細's three selections are derived from the current read and drop when the file
    * goes (doc-10 §5), so there is no retained value there to be stale.
    */
-  let openFileMissing = $derived(screen !== "project" && shown !== null && shown.missing);
+  let openFileMissing = $derived(
+    (screen !== "project" || tablePanelOn) && shown !== null && shown.missing,
+  );
   /**
    * What 外部で開く reads (decision-45). Assembled once here because the submenu and the layer have to
    * agree: the layer decides whether to stand from the same 未保存入力 and 抑止 the rows were drawn with.
@@ -822,7 +856,9 @@
     // two coincide — the panel's dirty flag is the open task's — but プロジェクト詳細 holds four 区画's
     // input in one flag, and a name typed in 概要 has nothing to do with a 文書 opened externally.
     hasUnsavedInput:
-      screen === "project" ? (projectSelection?.dirty ?? false) : overlayState.detailDirty,
+      screen === "project" && !tablePanelOn
+        ? (projectSelection?.dirty ?? false)
+        : overlayState.detailDirty,
     noticeSuppressed: settingsState.noticeSuppressed,
   });
   /**
@@ -1036,7 +1072,11 @@
 
   /** True when leaving `screen` would discard 未保存入力 held by whatever it has mounted. */
   function dirtyOn(current: Screen): boolean {
-    return current === "swimlane" ? overlayState.detailDirty : overlayState.projectDirty;
+    if (current === "swimlane") {
+      return overlayState.detailDirty;
+    }
+    // すべてのタスク draws the panel here too (doc-10 §11), and leaving the screen takes it down.
+    return overlayState.projectDirty || (tablePanelOn && overlayState.detailDirty);
   }
 
   /**
@@ -1074,10 +1114,29 @@
         overlayState.detailDirty = false;
       } else {
         overlayState.projectDirty = false;
+        if (tablePanelOn) {
+          overlayState.detailDirty = false;
+        }
       }
       detailSlug = slug;
+      // The screen that comes up reports its own 区画 once mounted; until then none is open.
+      projectSection = null;
       screen = next;
       then?.();
+    });
+  }
+
+  /**
+   * 区画切替 away from すべてのタスク (doc-10 §11): the panel leaves the screen and its 編集セッション with
+   * it, so 未保存入力 asks first. The selection is kept — coming back reopens the task.
+   */
+  function leaveTaskTable(proceed: () => void): void {
+    const holding = tablePanelOn && overlayState.detailDirty;
+    overlay.guardDiscard(holding, () => {
+      if (holding) {
+        overlayState.detailDirty = false;
+      }
+      proceed();
     });
   }
 
@@ -1157,9 +1216,13 @@
    */
   function leaveProject(lane: boolean): void {
     const slug = detailSlug;
-    overlay.guardDiscard(overlayState.projectDirty, () => {
+    overlay.guardDiscard(dirtyOn("project"), () => {
       overlayState.projectDirty = false;
+      if (tablePanelOn) {
+        overlayState.detailDirty = false;
+      }
       detailSlug = null;
+      projectSection = null;
       screen = "swimlane";
       if (lane && slug !== null && !hidden.includes(slug)) {
         focusRow = slug;
@@ -2270,6 +2333,16 @@
           onreread={() => void workspace.reread(detailEntry.slug)}
           watchStopped={unwatchedRows.includes(detailEntry.slug)}
           menu={menuControl}
+          taskRows={taskTableRowsShown}
+          taskTable={settingsState.taskTable}
+          ontaskTable={(next) => void settingsCtl.applyTaskTable(next)}
+          openTaskPath={tablePanelOn ? (selectedRef?.sourcePath ?? null) : null}
+          conflictOf={conflictFor}
+          onopenTask={open}
+          taskPanel={detailPanel}
+          placement={settingsState.placement}
+          onsection={(next) => (projectSection = next)}
+          onleaveTasks={leaveTaskTable}
         />
       {/key}
     {/if}

@@ -1939,6 +1939,222 @@ describe("プロジェクト詳細の離脱", () => {
 // -------------------------------------------------------------------------------------------------
 
 /**
+ * すべてのタスク区画 (doc-10 §11, TASK-226).
+ *
+ * The table draws the swimlane's own detail panel rather than one of its own, so what no pure function
+ * holds is the wiring: a row press reaching the shell's one selection, 前後移動 walking the table's order
+ * instead of the cell's, and the 3 routes that take the panel down here — another row, another 区画,
+ * another screen — passing through the shell's one 破棄前確認 (doc-8 §6.3).
+ */
+describe("すべてのタスク区画", () => {
+  /** In another cell and another 保存区分 from TASK and NEIGHBOUR, so table and cell disagree on order. */
+  const FINISHED = taskView({
+    id: "TASK-3",
+    title: "済んだ題",
+    status: "Done",
+    column: "done",
+    storageState: "completed",
+  });
+
+  async function openTable(): Promise<HTMLElement> {
+    const host = await startWith([loaded("atlas", [FINISHED, NEIGHBOUR, TASK])]);
+    click(only(host, '[aria-label="atlas のプロジェクト詳細画面を開く"]'));
+    await settled();
+    click(sectionTab(host, "すべてのタスク"));
+    await settled();
+    return host;
+  }
+
+  function rowOf(host: HTMLElement, title: string): HTMLElement {
+    return byText(host, "tbody button.open", title).closest("tr")!;
+  }
+
+  function rowTitles(host: HTMLElement): string[] {
+    return [...host.querySelectorAll("tbody button.open")].map((b) => (b.textContent ?? "").trim());
+  }
+
+  function panelTitle(host: HTMLElement): string | null {
+    return host.querySelector('[aria-label="タスク詳細"] h2')?.textContent ?? null;
+  }
+
+  async function withUnsavedTitle(): Promise<HTMLElement> {
+    const host = await openTable();
+    click(rowOf(host, "最初の題"));
+    await settled();
+    click(byText(host, "button.primary", "編集"));
+    fill(only<HTMLInputElement>(host, '.field input[type="text"]'), "書きかけの題");
+    return host;
+  }
+
+  it("全保存区分のタスクを ID 昇順で並べ、件数を区画ナビに出す", async () => {
+    const host = await openTable();
+
+    expect(rowTitles(host)).toEqual(["最初の題", "隣の題", "済んだ題"]);
+    expect(sectionTab(host, "すべてのタスク").textContent).toContain("3");
+  });
+
+  it("行を押すとスイムレーンと同じタスク詳細が開く", async () => {
+    const host = await openTable();
+    expect(host.querySelector('[aria-label="タスク詳細"]')).toBeNull();
+
+    click(rowOf(host, "隣の題"));
+    await settled();
+
+    expect(panelTitle(host)).toBe("隣の題");
+    expect(rowOf(host, "隣の題").classList.contains("current")).toBe(true);
+  });
+
+  it("前後移動は表の並びをたどり、群を「表」と名乗る", async () => {
+    const host = await openTable();
+    click(rowOf(host, "隣の題"));
+    await settled();
+
+    // In the swimlane TASK-2 is the last card of its cell and 次 would be disabled; in the table the
+    // completed TASK-3 follows it.
+    const next = byLabel<HTMLButtonElement>(host, "button.step", "次のタスクへ");
+    expect(next.disabled).toBe(false);
+    expect(next.title).toContain("表");
+    click(next);
+    await settled();
+
+    expect(panelTitle(host)).toBe("済んだ題");
+  });
+
+  it("不整合の印と id を欠くタスクはカードと同じ規則で表に出る", async () => {
+    const degraded = taskView({
+      id: "TASK-4",
+      title: "崩れた題",
+      health: { state: "degraded", events: [{ event: "unexpectedSchema", detail: "x" }] },
+    });
+    // As the read layer delivers one (doc-4 §5): 解析不能, with every field it could read kept.
+    const unnumbered = taskView({
+      id: null,
+      title: "番号の無い題",
+      sourcePath: "backlog/tasks/loose.md",
+      health: {
+        state: "degraded",
+        events: [{ event: "unparseable", missingRequired: ["id"], detail: null }],
+      },
+    });
+    const host = await startWith([loaded("atlas", [TASK, degraded, unnumbered])]);
+    click(only(host, '[aria-label="atlas のプロジェクト詳細画面を開く"]'));
+    await settled();
+    click(sectionTab(host, "すべてのタスク"));
+    await settled();
+
+    // The card's own derivation decides both: ⚠️ from `inconsistencyReasons`, and the file name
+    // standing in for a missing id (doc-7 §3). The row stays a row either way (doc-10 §11).
+    expect(rowOf(host, "崩れた題").querySelector(".mark .inconsistent")).not.toBeNull();
+    expect(rowOf(host, "最初の題").querySelector(".mark .inconsistent")).toBeNull();
+    const loose = rowOf(host, "番号の無い題");
+    expect(loose.querySelector(".mark .inconsistent")).not.toBeNull();
+    expect(loose.querySelector(".id")?.textContent).toContain("loose.md");
+  });
+
+  it("詳細配置の 3 つがスイムレーンと同じ切替で効く", async () => {
+    const host = await openTable();
+    click(rowOf(host, "最初の題"));
+    await settled();
+
+    function choose(label: string): void {
+      const group = only(host, '[aria-label="詳細配置"]');
+      const found = [...group.querySelectorAll<HTMLButtonElement>("button.switch")].filter((button) =>
+        (button.getAttribute("aria-label") ?? "").startsWith(label),
+      );
+      if (found.length !== 1) {
+        throw new Error(`expected one 詳細配置 switch named "${label}", found ${found.length}`);
+      }
+      click(found[0]);
+    }
+
+    // 併置サイドバー (the default): the table and the panel side by side.
+    expect(host.querySelector("table")).not.toBeNull();
+    expect(host.querySelector('.side-slot [aria-label="タスク詳細"]')).not.toBeNull();
+
+    // 全面シングルビュー: the panel takes the 区画's place, so the table is not drawn under it.
+    choose("全面シングルビュー");
+    await settled();
+    expect(host.querySelector("table")).toBeNull();
+    expect(panelTitle(host)).toBe("最初の題");
+
+    // 中央モーダル: the table stays, and the panel sits over it.
+    choose("中央モーダル");
+    await settled();
+    expect(host.querySelector("table")).not.toBeNull();
+    expect(host.querySelector('.modal-layer [aria-label="タスク詳細"]')).not.toBeNull();
+  });
+
+  it("列見出しで並べ替え、アプリ設定へ書く", async () => {
+    const host = await openTable();
+
+    click(only(host, "th.title button.sort"));
+    await settled();
+
+    expect(rowTitles(host)).toEqual(["最初の題", "済んだ題", "隣の題"]);
+    const saves = madeTo("settings_save");
+    expect(saves).toHaveLength(1);
+    expect(saves[0].args[0]).toMatchObject({ task_table_sort: "title", task_table_descending: false });
+  });
+
+  it("未保存のまま別の行を選ぶと確認を経る", async () => {
+    const host = await withUnsavedTitle();
+
+    click(rowOf(host, "隣の題"));
+
+    expect(confirmBand(host)).not.toBeNull();
+    expect(only<HTMLInputElement>(host, '.field input[type="text"]').value).toBe("書きかけの題");
+
+    click(byText(host, ".band button", "破棄して続ける"));
+    await settled();
+    expect(panelTitle(host)).toBe("隣の題");
+  });
+
+  it("未保存のまま別の区画へ移ると確認を経る", async () => {
+    const host = await withUnsavedTitle();
+
+    click(sectionTab(host, "概要"));
+
+    // The 区画 has not changed under the question: the table and the input are both still there.
+    expect(confirmBand(host)).not.toBeNull();
+    expect(host.querySelector("table")).not.toBeNull();
+    expect(only<HTMLInputElement>(host, '.field input[type="text"]').value).toBe("書きかけの題");
+
+    click(byText(host, ".band button", "破棄して続ける"));
+    await settled();
+    expect(host.querySelector("table")).toBeNull();
+    expect(host.querySelector('[aria-label="タスク詳細"]')).toBeNull();
+  });
+
+  it("未保存のままスイムレーンへ戻ると確認を経る", async () => {
+    const host = await withUnsavedTitle();
+
+    click(byLabel(host, "button.back", "スイムレーンへ戻る"));
+
+    expect(confirmBand(host)).not.toBeNull();
+    expect(host.querySelector("table")).not.toBeNull();
+
+    click(byText(host, ".band button", "破棄して続ける"));
+    await settled();
+    expect(host.querySelector("table")).toBeNull();
+    expect(host.querySelector("button.card")).not.toBeNull();
+  });
+
+  it("未保存入力が無ければ区画を移っても確認しない", async () => {
+    const host = await openTable();
+    click(rowOf(host, "最初の題"));
+    await settled();
+
+    click(sectionTab(host, "概要"));
+    await settled();
+
+    expect(confirmBand(host)).toBeNull();
+    expect(host.querySelector('[aria-label="タスク詳細"]')).toBeNull();
+  });
+});
+
+// -------------------------------------------------------------------------------------------------
+
+/**
  * 行の表示・非表示がメニュー 1 か所から届くこと (TASK-131).
  *
  * TASK-131 left 行非表示 one control, and it is on the header rather than in the grid — so what no
@@ -2418,6 +2634,39 @@ describe("外部で開く (doc-7 §2.1, decision-45)", () => {
     click(sectionTab(host, "概要"));
     await settled();
     expect(parentLine(host).getAttribute("aria-disabled")).toBe("true");
+  });
+
+  /**
+   * すべてのタスク (doc-10 §11) はタスク詳細を自分の画面に出すので、外部で開く が渡すのもそのタスク
+   * である — プロジェクト詳細の他の区画の選択ではない。TASK-226 で `openTarget` の分岐に足した。
+   */
+  it("すべてのタスクで開いたタスクを外部で開く の対象にする", async () => {
+    const host = await startWith([loaded("atlas", [TASK], undefined, [DOCUMENT])]);
+    click(only(host, '[aria-label="atlas のプロジェクト詳細画面を開く"]'));
+    await settled();
+
+    // 文書 の選択を残したまま区画を移る。表で開いたタスクのほうが渡されなければならない。
+    click(sectionTab(host, "文書"));
+    click(only(host, "button.card"));
+    await settled();
+    click(sectionTab(host, "すべてのタスク"));
+    await settled();
+    expect(parentLine(host).getAttribute("aria-disabled")).toBe("true");
+    click(byLabel(host, "button.header-entry", "メニュー"));
+
+    click(only(host, "tbody tr"));
+    await settled();
+    click(byText<HTMLButtonElement>(openSubmenu(host), "button", "OS の関連付けで開く…"));
+    await settled();
+    click(
+      byText(
+        only(host, '[role="dialog"][aria-label="OS の関連付けで開く"]'),
+        ".answers button",
+        "OS の関連付けで開く",
+      ),
+    );
+    await settled();
+    expect(String(madeTo("managed_file_open").at(-1)?.args[1])).toContain(TASK.task.sourcePath);
   });
 
   /**
