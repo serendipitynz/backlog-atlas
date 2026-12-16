@@ -902,6 +902,10 @@ export const EN: Catalog = {
     sortBy: (label: string) => `Sort by ${label}`,
     sortReverse: (label: string) => `Reverse the order of ${label}`,
     noTasks: "This project has no tasks.",
+    absentPosition: "Position in the task table unknown",
+    absentReason:
+      "This task is not in the task table as it now stands (its file left the read, or its root is " +
+      "unreadable), so there is no previous or next task to step to.",
   },
   mark: {
     reasonSeparator: " / ",

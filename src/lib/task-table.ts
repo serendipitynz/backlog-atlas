@@ -14,6 +14,7 @@ import {
   priorityRank,
   type Comparator,
   type LaneNeighbours,
+  type NeighboursAbsence,
 } from "./swimlane";
 import { msg } from "./messages";
 import { dateSortKey } from "./period";
@@ -210,6 +211,10 @@ export function tableNeighbours(
     previous: rows[at - 1] ?? null,
     next: rows[at + 1] ?? null,
   };
+}
+
+export function tableAbsence(): NeighboursAbsence {
+  return { reason: msg().taskTable.absentReason, position: msg().taskTable.absentPosition };
 }
 
 /** The column's heading as the table and the 表示する列 control print it. */

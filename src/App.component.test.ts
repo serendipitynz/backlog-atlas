@@ -2020,6 +2020,25 @@ describe("すべてのタスク区画", () => {
     expect(panelTitle(host)).toBe("済んだ題");
   });
 
+  it("表から開いたタスクが表から外れたら、前後移動を出さない理由を表の語で述べる", async () => {
+    // The panel stays on the retained read while there is 未保存入力 (doc-8 §6.4), so the task can
+    // leave the table under it. What it says then must be about the table, not the swimlane's
+    // filters and hidden rows — the user never went through those (PR #183 1R [P3]).
+    const host = await withUnsavedTitle();
+
+    emitReload({ slug: "atlas", load: loaded("atlas", [FINISHED, NEIGHBOUR]) });
+    await settled();
+
+    const previous = byLabel<HTMLButtonElement>(host, "button.step", "前のタスクへ");
+    expect(previous.disabled).toBe(true);
+    expect(previous.title).toContain("タスク表に無い");
+    expect(previous.title).not.toContain("スイムレーン");
+    const notes = only(host, ".heading-notes").textContent ?? "";
+    expect(notes).toContain("タスク表に無い");
+    expect(notes).not.toContain("スイムレーン");
+    expect(only(host, ".nav .position").textContent?.trim()).toBe("タスク表上の位置不明");
+  });
+
   it("不整合の印と id を欠くタスクはカードと同じ規則で表に出る", async () => {
     const degraded = taskView({
       id: "TASK-4",

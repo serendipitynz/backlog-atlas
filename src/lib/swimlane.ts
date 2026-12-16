@@ -839,9 +839,17 @@ export function laneNeighbourLabel(neighbours: LaneNeighbours): string {
   return msg().swimlane.lanePosition(neighbours.position, neighbours.total);
 }
 
-/** Why 前後移動 is not offered, when it is not (doc-11 §5: a withheld control says why). */
-export function noLaneCellReason(): string {
-  return msg().swimlane.laneAbsent;
+/**
+ * What the panel prints in place of 前後移動 and its position while the task is not in the run it
+ * would step through (doc-11 §5: a withheld control says why).
+ */
+export interface NeighboursAbsence {
+  reason: string;
+  position: string;
+}
+
+export function laneAbsence(): NeighboursAbsence {
+  return { reason: msg().swimlane.laneAbsent, position: msg().taskDetail.positionUnknown };
 }
 
 /**

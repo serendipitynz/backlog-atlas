@@ -147,7 +147,7 @@
   } from "./lib/filter";
   import { lastCondition, removeLastCondition } from "./lib/token";
   import { recallSavedFilter } from "./lib/saved-filter";
-  import { tableNeighbours, taskTableRows } from "./lib/task-table";
+  import { tableAbsence, tableNeighbours, taskTableRows } from "./lib/task-table";
   import type { DetailSection } from "./lib/project-detail";
   import {
     CANONICAL_COLUMN_LABEL,
@@ -155,6 +155,7 @@
     cardDrawn,
     columnFoldable,
     laneNeighbours,
+    laneAbsence,
     restoredColumns,
     restoredRows,
     swimlaneTotals,
@@ -772,9 +773,10 @@
     ledgerState.entries.find((entry) => entry.slug === selectedRef?.slug) ?? null,
   );
   /**
-   * The open task's neighbours in the cell it is drawn in (doc-8 §2.2 前後移動). Derived from the
-   * built rows, so the move follows the grid as filtered and ordered on screen; `null` while the grid
-   * is not showing the task, which the panel states instead of offering a move.
+   * The open task's neighbours in the run it steps through — its lane cell, or the table when the
+   * panel was opened from it (doc-8 §2.2 前後移動). Derived from the built rows, so the move follows
+   * what is on screen; `null` while that run is not showing the task, which the panel states instead
+   * of offering a move.
    */
   let neighbours = $derived(
     selectedRef === null
@@ -2449,6 +2451,7 @@
       placementFailure={settingsState.placementFailure?.() ?? null}
       onplacement={requestPlacement}
       {neighbours}
+      neighboursAbsent={tablePanelOn ? tableAbsence() : laneAbsence()}
       readiness={settingsState.cli}
       editorReadiness={settingsState.editor}
       watchStopped={selectedWatchStopped}

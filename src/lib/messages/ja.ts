@@ -1162,6 +1162,11 @@ export const ja = {
     sortBy: (label: string) => `${label}で並べ替え`,
     sortReverse: (label: string) => `${label}の並びを逆にする`,
     noTasks: "このプロジェクトにはタスクがありません。",
+    /** Why 前後移動 has no run to step through when the panel was opened from the table. */
+    absentReason:
+      "このタスクは今のタスク表に無いため（ファイルが読み取り結果から外れたか、ルートが読めない）、" +
+      "前後のタスクを決められません。",
+    absentPosition: "タスク表上の位置不明",
   },
   /**
    * 印 と 理由行 (decision-22, doc-9 §5): the words a ⚠️ or a 継続検出停止 chip stands for, wherever
