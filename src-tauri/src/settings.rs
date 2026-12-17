@@ -26,6 +26,8 @@
 //! | doc-7 §5.1 行折畳み | [`AppSettings::folded_rows`] | which project rows are folded, by slug |
 //! | doc-7 §5.1 行非表示 | [`AppSettings::hidden_rows`] | which project rows are off the grid, by slug |
 //! | decision-13 保存したフィルタ要件 | [`AppSettings::saved_filters`] + [`SavedFilter`] | the named sets of 絞り込み条件 the user stored, in the order they were saved |
+//! | doc-10 §11 表示列 | [`AppSettings::task_table_columns`] + [`TaskTableColumn`] | which columns the タスク表 draws, for every project at once |
+//! | doc-10 §11 表の並べ替え | [`AppSettings::task_table_sort`] + [`AppSettings::task_table_descending`] | the column the タスク表's rows are ordered by, and its direction |
 //! | doc-7 §5.2 相対指定で作った始端 | [`RelativeStart`] | the count and unit a saved 始端 is resolved from when it is called up |
 //! | decision-13 既定値で動いている旨 | [`SettingsStatus`] | why the values in hand are the defaults, and whether saving is allowed |
 //!
@@ -64,14 +66,15 @@ use std::path::{Path, PathBuf};
 /// was (TASK-132), to 4 when `git_cli` and `gh_cli` joined them (TASK-156, decision-29), to 5
 /// when `language` did (TASK-103, decision-35), to 6 when `collapsed_columns`, `folded_rows` and
 /// `hidden_rows` did (TASK-148, decision-13 の 再起動をまたぐ保持の改訂), to 7 when
-/// `suppress_frontmatter_notice` did (TASK-83, decision-45 §6), and to 8 when `saved_filters` did
-/// (TASK-203, decision-13 の 保存したフィルタ要件の追加).
+/// `suppress_frontmatter_notice` did (TASK-83, decision-45 §6), to 8 when `saved_filters` did
+/// (TASK-203, decision-13 の 保存したフィルタ要件の追加), and to 9 when `task_table_columns`,
+/// `task_table_sort` and `task_table_descending` did (TASK-226, decision-13 の タスク表の表示列と並べ替えの追加).
 /// decision-13 puts 項目の追加 under this version's management, and the read-only
 /// degrade is what the raise buys: left where it was, a build predating the field would read the newer
 /// file as its own version, let serde drop the key it does not know, and delete the value on its next
 /// save. Older files are unaffected — a *lower* version loads with the missing keys defaulted, and the
 /// next save writes this version.
-pub const KNOWN_SCHEMA_VERSION: u32 = 8;
+pub const KNOWN_SCHEMA_VERSION: u32 = 9;
 
 /// カード情報量 (doc-7 §3): which column of the card assignment table is in force.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -164,6 +167,26 @@ pub enum GridColumn {
     InReview,
     Done,
     Unmapped,
+}
+
+/// A column of the タスク表 (doc-10 §11) that 表示列 can name and 表の並べ替え can order by.
+///
+/// The ⚠️ column is absent on purpose: it is always drawn and never ordered by, so no settings value
+/// can name it. ID and title are here although they cannot be hidden, because 表の並べ替え can order by
+/// them — the screen, not this enum, is what keeps the two drawn (decision-13 の タスク表の表示列と並べ替えの追加 §3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TaskTableColumn {
+    Id,
+    Title,
+    Status,
+    Priority,
+    Type,
+    Labels,
+    Assignee,
+    Milestone,
+    Updated,
+    Storage,
 }
 
 /// One Type choice inside a [`SavedFilter`] (doc-7 §5.2): a Type value, 未設定 or 未知. The same tagged
@@ -303,6 +326,16 @@ pub struct AppSettings {
     /// normalization as `folded_rows`.
     #[serde(default)]
     pub hidden_rows: Vec<String>,
+    /// 表示列 (doc-10 §11). Defaulted to 既定の表示列 rather than to empty: an empty set would draw a
+    /// table of the three fixed columns alone, which is not what a file predating the key asked for.
+    #[serde(default = "default_task_table_columns")]
+    pub task_table_columns: Vec<TaskTableColumn>,
+    /// 表の並べ替え's column (doc-10 §11). Two scalar keys with `task_table_descending` rather than one
+    /// token per pair — decision-13 の タスク表の表示列と並べ替えの追加 §1 has the reason.
+    #[serde(default = "default_task_table_sort")]
+    pub task_table_sort: TaskTableColumn,
+    #[serde(default)]
+    pub task_table_descending: bool,
     /// 実行ファイル解決の順序 の 1 段目 (doc-5 §4, decision-16): the Backlog CLI executable to run,
     /// as an absolute path. Set, it is used as written — the resolution does not check that it exists
     /// and does not fall back, so a mistyped path surfaces as its own 起動失敗 naming the path rather
@@ -355,6 +388,21 @@ fn watch_external_changes_default() -> bool {
     true
 }
 
+fn default_task_table_columns() -> Vec<TaskTableColumn> {
+    vec![
+        TaskTableColumn::Id,
+        TaskTableColumn::Title,
+        TaskTableColumn::Status,
+        TaskTableColumn::Priority,
+        TaskTableColumn::Milestone,
+        TaskTableColumn::Storage,
+    ]
+}
+
+fn default_task_table_sort() -> TaskTableColumn {
+    TaskTableColumn::Id
+}
+
 impl Default for AppSettings {
     fn default() -> Self {
         AppSettings {
@@ -369,6 +417,9 @@ impl Default for AppSettings {
             collapsed_columns: Vec::new(),
             folded_rows: Vec::new(),
             hidden_rows: Vec::new(),
+            task_table_columns: default_task_table_columns(),
+            task_table_sort: default_task_table_sort(),
+            task_table_descending: false,
             suppress_frontmatter_notice: false,
             backlog_cli: None,
             git_cli: None,
@@ -608,6 +659,13 @@ mod tests {
             collapsed_columns: vec![GridColumn::InReview, GridColumn::Unmapped],
             folded_rows: vec!["atlas".into(), "kanri".into()],
             hidden_rows: vec!["retired".into()],
+            task_table_columns: vec![
+                TaskTableColumn::Id,
+                TaskTableColumn::Labels,
+                TaskTableColumn::Updated,
+            ],
+            task_table_sort: TaskTableColumn::Updated,
+            task_table_descending: true,
             // A path with a space, because that is what an npm global prefix under a Windows user
             // profile or an Application Support directory looks like (doc-5 §4 順序 1).
             backlog_cli: Some(PathBuf::from("/opt/my tools/backlog")),
@@ -661,6 +719,9 @@ mod tests {
             collapsed_columns: vec![GridColumn::ToDo, GridColumn::Unmapped],
             folded_rows: vec!["atlas".into()],
             hidden_rows: vec!["kanri".into()],
+            task_table_columns: vec![TaskTableColumn::Title, TaskTableColumn::Assignee],
+            task_table_sort: TaskTableColumn::Assignee,
+            task_table_descending: true,
             backlog_cli: Some(PathBuf::from("/opt/my tools/backlog")),
             git_cli: Some(PathBuf::from("/opt/my tools/git")),
             gh_cli: Some(PathBuf::from("/opt/my tools/gh")),
@@ -907,8 +968,11 @@ mod tests {
     #[test]
     fn the_documented_keys_and_no_others() {
         let text = toml::to_string_pretty(&AppSettings::default()).expect("serialized");
+        // Only lines carrying `=`: 既定の表示列 is the first default long enough for the pretty printer
+        // to spread an array over several lines, and its elements are not keys.
         let keys: Vec<&str> = text
             .lines()
+            .filter(|line| line.contains('='))
             .filter_map(|line| line.split('=').next())
             .map(str::trim)
             .filter(|key| !key.is_empty() && !key.starts_with('['))
@@ -925,6 +989,9 @@ mod tests {
                 "collapsed_columns",
                 "folded_rows",
                 "hidden_rows",
+                "task_table_columns",
+                "task_table_sort",
+                "task_table_descending",
                 "suppress_frontmatter_notice",
             ],
             "settings.toml holds decision-13's items and nothing else"

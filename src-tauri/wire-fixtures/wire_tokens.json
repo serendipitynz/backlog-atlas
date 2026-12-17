@@ -215,6 +215,18 @@
     "malformed",
     "unregistered"
   ],
+  "TaskTableColumn": [
+    "id",
+    "title",
+    "status",
+    "priority",
+    "type",
+    "labels",
+    "assignee",
+    "milestone",
+    "updated",
+    "storage"
+  ],
   "TypeSelection": [
     "value",
     "unset",

@@ -94,6 +94,9 @@ const DEFAULT_SETTINGS: AppSettings = {
   collapsed_columns: [],
   folded_rows: [],
   hidden_rows: [],
+  task_table_columns: ["id", "title", "status", "priority", "milestone", "storage"],
+  task_table_sort: "id",
+  task_table_descending: false,
   suppress_frontmatter_notice: false,
 };
 

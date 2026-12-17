@@ -33,8 +33,8 @@
     CANONICAL_COLUMN_LABEL,
     laneGroupLabel,
     laneNeighbourLabel,
-    noLaneCellReason,
     type LaneNeighbours,
+    type NeighboursAbsence,
   } from "../../lib/swimlane";
   import type {
     DetailPlacement,
@@ -72,6 +72,7 @@
     /** The file left the read result while the panel was open (doc-8 §6.4). */
     missing: boolean;
     neighbours: LaneNeighbours | null;
+    neighboursAbsent: NeighboursAbsence;
     onmove: (target: TaskView | null) => void;
     placement: DetailPlacement;
     defaultPlacement: DetailPlacement;
@@ -99,6 +100,7 @@
     reasons,
     missing,
     neighbours,
+    neighboursAbsent,
     onmove,
     placement,
     defaultPlacement,
@@ -192,7 +194,7 @@
           disabled={target === null}
           aria-label={stepName}
           title={neighbours === null
-            ? noLaneCellReason()
+            ? neighboursAbsent.reason
             : target === null
               ? t().taskDetail.atEdge(laneGroupLabel(neighbours.group), edge)
               : t().taskDetail.withinGroup(laneGroupLabel(neighbours.group), stepName)}
@@ -205,7 +207,7 @@
         </button>
       {/each}
       <span class="position">
-        {neighbours === null ? t().taskDetail.positionUnknown : laneNeighbourLabel(neighbours)}
+        {neighbours === null ? neighboursAbsent.position : laneNeighbourLabel(neighbours)}
       </span>
     </div>
 

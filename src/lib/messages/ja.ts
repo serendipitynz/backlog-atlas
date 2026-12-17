@@ -386,6 +386,8 @@ export const ja = {
     /** 前後移動 の群 (doc-8 §2.2): which run of cards the 前後 step through. */
     laneGroupCell: (label: string) => `${label} セル`,
     laneGroupUnmapped: (label: string) => `${label}区画`,
+    /** タスク表から開いたときの前後移動の群 (doc-8 §2.2, doc-10 §11). */
+    laneGroupTable: "表",
     /** 位置表示 (doc-8 §2.2): where in that run the open task sits. */
     lanePosition: (position: number, total: number) => `${position} / ${total} 件`,
     /** Why 前後移動 has no run to step through — the task is not on the grid as it now stands. */
@@ -867,6 +869,7 @@ export const ja = {
       documents: "文書",
       milestones: "マイルストーン",
       decisions: "決定事項",
+      allTasks: "すべてのタスク",
       newTask: "新規タスク",
     },
     /** 発行 が 1 つ走っている間、どの 発行 も保留になる (doc-11 §5). */
@@ -988,7 +991,6 @@ export const ja = {
       `${detail}。CLI を起動せずに中止しました` +
       "（更新前競合）。最新を読み直したので、内容を確かめてからやり直してください",
     sectionsLabel: "区画",
-    taskCount: (n: number) => `タスク ${n}`,
     countUnreadable: "件数はルート読取不能のため出せません",
     toLane: "このプロジェクトのレーンへ",
     sectionUnreadable:
@@ -1133,6 +1135,38 @@ export const ja = {
     configDefaultStatus: "—（config.yml の既定 status に任せる）",
     unset: "—（未設定）",
     labelNote: "カンマを含むラベルは登録できません。",
+  },
+  /**
+   * タスク表 (doc-10 §11). The column headings are the words the card and the detail panel already use
+   * for the same values, so one value is not called two things on one screen.
+   */
+  taskTable: {
+    /** The table's own heading: the same number as the 区画ナビ's 括弧, read after opening (doc-10 §11). */
+    count: (n: number) => `タスク ${n} 件`,
+    columnsToggle: "表示する列",
+    /** The ⚠️ column's heading, for the screen reader — the eye reads the marks below it. */
+    inconsistentColumn: "不整合",
+    column: {
+      id: "ID",
+      title: "title",
+      status: "status",
+      priority: "priority",
+      type: "Type",
+      labels: "ラベル",
+      assignee: "assignee",
+      milestone: "マイルストーン",
+      updated: "更新日",
+      storage: "保存区分",
+    },
+    /** A heading's `title`: what pressing it does, which the heading's word alone does not say. */
+    sortBy: (label: string) => `${label}で並べ替え`,
+    sortReverse: (label: string) => `${label}の並びを逆にする`,
+    noTasks: "このプロジェクトにはタスクがありません。",
+    /** Why 前後移動 has no run to step through when the panel was opened from the table. */
+    absentReason:
+      "このタスクは今のタスク表に無いため（ファイルが読み取り結果から外れたか、ルートが読めない）、" +
+      "前後のタスクを決められません。",
+    absentPosition: "タスク表上の位置不明",
   },
   /**
    * 印 と 理由行 (decision-22, doc-9 §5): the words a ⚠️ or a 継続検出停止 chip stands for, wherever

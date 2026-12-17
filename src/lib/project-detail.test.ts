@@ -46,12 +46,13 @@ function submittedFor(base: ProjectEntry, edit: EntryEdit) {
 // --- 区画切替 (doc-10 §1/§3) -------------------------------------------------------------------
 
 describe("区画切替", () => {
-  it("holds the five 区画 doc-10 §3 puts on this screen, in the doc's order", () => {
+  it("holds the six 区画 doc-10 §3 puts on this screen, in the doc's order", () => {
     expect([...DETAIL_SECTIONS]).toEqual([
       "overview",
       "documents",
       "milestones",
       "decisions",
+      "allTasks",
       "newTask",
     ]);
   });
@@ -61,7 +62,7 @@ describe("区画切替", () => {
   // item added later must leave every pair of them where 07 put them (doc-12 §8).
   it("leaves design 07's four in the relative order 07 gave them", () => {
     const ids = [...DETAIL_SECTIONS];
-    expect(ids.filter((id) => id !== "decisions")).toEqual([
+    expect(ids.filter((id) => id !== "decisions" && id !== "allTasks")).toEqual([
       "overview",
       "documents",
       "milestones",
@@ -73,12 +74,26 @@ describe("区画切替", () => {
     expect(DETAIL_SECTIONS).toContain("decisions");
     expect(sectionLabel("decisions")).toBe("決定事項");
   });
+
+  // すべてのタスク sits between 決定事項 and 新規タスク (doc-10 §1, TASK-226): the three 一覧列 区画 stay
+  // adjacent and the two 区画 about tasks meet.
+  it("puts すべてのタスク beside 新規タスク without parting the three 一覧列 区画", () => {
+    const ids = [...DETAIL_SECTIONS];
+    expect(ids.indexOf("allTasks")).toBe(ids.indexOf("newTask") - 1);
+    expect(ids.slice(1, 4)).toEqual(["documents", "milestones", "decisions"]);
+    expect(sectionLabel("allTasks")).toBe("すべてのタスク");
+  });
 });
 
 // --- 区画ナビの件数 (doc-10 §1, TASK-118) ------------------------------------------------------
 
 describe("区画ナビの件数", () => {
-  const project = { documents: [1, 2, 3], milestones: [1], decisions: [1, 2] };
+  const project = { tasks: [1, 2, 3, 4], documents: [1, 2, 3], milestones: [1], decisions: [1, 2] };
+
+  // The タスク表 counts every task the read holds: its range is all four 保存区分 (doc-10 §11).
+  it("counts every task for すべてのタスク", () => {
+    expect(sectionCount("allTasks", project)).toBe(4);
+  });
 
   it("counts each 区画's own 一覧列", () => {
     expect(sectionCount("documents", project)).toBe(3);
@@ -94,8 +109,10 @@ describe("区画ナビの件数", () => {
   });
 
   it("keeps 0 件 tellable from 数える対象が無い", () => {
-    expect(sectionCount("decisions", { documents: [], milestones: [], decisions: [] })).toBe(0);
-    expect(sectionCount("overview", { documents: [], milestones: [], decisions: [] })).toBeNull();
+    const empty = { tasks: [], documents: [], milestones: [], decisions: [] };
+    expect(sectionCount("decisions", empty)).toBe(0);
+    expect(sectionCount("allTasks", empty)).toBe(0);
+    expect(sectionCount("overview", empty)).toBeNull();
   });
 
   // 読み取りが済むまでは件数が無い。0 を返すと、読めていないことと空であることが同じ絵になる。

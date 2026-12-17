@@ -107,7 +107,7 @@
     type DetailSection as SectionKey,
   } from "../lib/placement";
   import { detailPlacementLabel } from "../lib/settings";
-  import type { LaneNeighbours } from "../lib/swimlane";
+  import type { LaneNeighbours, NeighboursAbsence } from "../lib/swimlane";
   import type {
     CliReadiness,
     DetailPlacement,
@@ -149,6 +149,8 @@
      * (doc-8 §2.2 前後移動). `null` when the grid is not showing the task at all.
      */
     neighbours: LaneNeighbours | null;
+    /** What the panel says in place of 前後移動 while `neighbours` is `null`. */
+    neighboursAbsent: NeighboursAbsence;
     /** 縮退 (doc-5 §5): `null` while the probe is still running. */
     readiness: CliReadiness | null;
     /** 外部エディタ経路 (doc-8 §7): which launch methods exist. `null` while the probe is running. */
@@ -218,6 +220,7 @@
     placementFailure,
     onplacement,
     neighbours,
+    neighboursAbsent,
     readiness,
     editorReadiness,
     watchStopped,
@@ -689,6 +692,7 @@
     {reasons}
     {missing}
     {neighbours}
+    {neighboursAbsent}
     onmove={moveTo}
     {placement}
     {defaultPlacement}
@@ -897,7 +901,7 @@
   {@render headingSection()}
   <HeadingNotes
     {persistenceNote}
-    noNeighbours={neighbours === null}
+    neighboursAbsent={neighbours === null ? neighboursAbsent.reason : null}
     crossIdMissing={crossId === null}
     {copyNotice}
     {copied}

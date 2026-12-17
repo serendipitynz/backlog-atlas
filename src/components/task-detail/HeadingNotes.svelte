@@ -9,14 +9,13 @@
   import { crossIdUnavailable } from "../../lib/detail";
   import { fileMissingReason } from "../../lib/edit";
   import { messages } from "../../lib/messages-context";
-  import { noLaneCellReason } from "../../lib/swimlane";
   import type { CopyNotice } from "./Heading.svelte";
 
   interface Props {
     /** Why the last 配置切替 could not be stored as the 既定 (doc-8 §2.2), or `null`. */
     persistenceNote: string | null;
-    /** The grid is not showing this task at all, so 前後移動 has no cell to step in. */
-    noNeighbours: boolean;
+    /** Why 前後移動 has no run to step in, or `null` while it has one. */
+    neighboursAbsent: string | null;
     /** 横断タスクID が組めない (doc-4 §5)。 */
     crossIdMissing: boolean;
     copyNotice: CopyNotice | null;
@@ -26,7 +25,7 @@
     missing: boolean;
   }
 
-  let { persistenceNote, noNeighbours, crossIdMissing, copyNotice, copied, missing }: Props =
+  let { persistenceNote, neighboursAbsent, crossIdMissing, copyNotice, copied, missing }: Props =
     $props();
 
   const t = messages();
@@ -36,9 +35,9 @@
   {#if persistenceNote !== null}
     <p class="hint">{persistenceNote}</p>
   {/if}
-  {#if noNeighbours}
+  {#if neighboursAbsent !== null}
     <!-- 無効化提示 (doc-11 §5): the reason sits beside the control, not only in a tooltip. -->
-    <p class="hint">{noLaneCellReason()}</p>
+    <p class="hint">{neighboursAbsent}</p>
   {/if}
   {#if crossIdMissing}
     <p class="hint">{crossIdUnavailable()}</p>

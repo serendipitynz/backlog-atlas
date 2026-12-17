@@ -52,21 +52,31 @@ import { msg } from "./messages";
 
 // --- 区画切替 (doc-10 §1/§3) -------------------------------------------------------------------
 
-export type DetailSection = "overview" | "documents" | "milestones" | "decisions" | "newTask";
+export type DetailSection =
+  | "overview"
+  | "documents"
+  | "milestones"
+  | "decisions"
+  | "allTasks"
+  | "newTask";
 
 /**
- * The five items down the left. Ordered as doc-10 §3's table is, not by how far each writes.
+ * The six items down the left. Ordered as doc-10 §3's table is, not by how far each writes.
  *
  * 決定事項 (doc-10 §10, TASK-118) went in fourth rather than beside 文書, which it resembles most:
  * design 07 fixes the other four and their order (doc-12 §8), so appending keeps every pair of them
  * in the order 07 gave. What decides *which* end is that 新規タスク is the one 区画 with no 一覧列 —
  * it only issues — so the three columns-and-a-pane 区画 stay adjacent.
+ *
+ * すべてのタスク (doc-10 §11, TASK-226) went in by the same rule, before 新規タスク: that keeps the three
+ * adjacent and puts the two 区画 about tasks side by side.
  */
 export const DETAIL_SECTIONS: readonly DetailSection[] = [
   "overview",
   "documents",
   "milestones",
   "decisions",
+  "allTasks",
   "newTask",
 ] as const;
 
@@ -89,7 +99,12 @@ export function sectionLabel(section: DetailSection): string {
  */
 export function sectionCount(
   section: DetailSection,
-  project: { documents: unknown[]; milestones: unknown[]; decisions: unknown[] } | null,
+  project: {
+    tasks: unknown[];
+    documents: unknown[];
+    milestones: unknown[];
+    decisions: unknown[];
+  } | null,
 ): number | null {
   if (project === null) {
     return null;
@@ -101,6 +116,9 @@ export function sectionCount(
       return project.milestones.length;
     case "decisions":
       return project.decisions.length;
+    case "allTasks":
+      // Every 保存区分, the タスク表's own range (doc-10 §11).
+      return project.tasks.length;
     case "overview":
     case "newTask":
       return null;

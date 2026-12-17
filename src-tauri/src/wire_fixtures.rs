@@ -45,7 +45,7 @@ use crate::ledger::{Ledger, ProjectEntry};
 use crate::release::ReleaseNotice;
 use crate::settings::{
     AppSettings, CardDensity, CardOrder, DetailPlacement, GridColumn, LoadedSettings, PeriodUnit,
-    RelativeStart, SavedFilter, SettingsStatus, StorageSelection, TypeSelection,
+    RelativeStart, SavedFilter, SettingsStatus, StorageSelection, TaskTableColumn, TypeSelection,
     KNOWN_SCHEMA_VERSION,
 };
 use crate::task_link::TaskLinkResolution;
@@ -654,6 +654,16 @@ fn loaded_settings_is_recorded() {
                 collapsed_columns: vec![GridColumn::InReview, GridColumn::Unmapped],
                 folded_rows: vec!["atlas".to_string(), "kanri".to_string()],
                 hidden_rows: vec!["retired".to_string()],
+                // Away from 既定の表示列 and from ID's 昇順, so a recording of the defaults cannot pass
+                // for this one.
+                task_table_columns: vec![
+                    TaskTableColumn::Id,
+                    TaskTableColumn::Title,
+                    TaskTableColumn::Type,
+                    TaskTableColumn::Updated,
+                ],
+                task_table_sort: TaskTableColumn::Updated,
+                task_table_descending: true,
                 backlog_cli: Some(PathBuf::from("/opt/backlog/backlog")),
                 git_cli: Some(PathBuf::from("/opt/git/bin/git")),
                 gh_cli: Some(PathBuf::from("/opt/gh/bin/gh")),
@@ -1185,6 +1195,36 @@ fn every_card_order() -> Vec<CardOrder> {
     all
 }
 
+fn every_task_table_column() -> Vec<TaskTableColumn> {
+    let all = vec![
+        TaskTableColumn::Id,
+        TaskTableColumn::Title,
+        TaskTableColumn::Status,
+        TaskTableColumn::Priority,
+        TaskTableColumn::Type,
+        TaskTableColumn::Labels,
+        TaskTableColumn::Assignee,
+        TaskTableColumn::Milestone,
+        TaskTableColumn::Updated,
+        TaskTableColumn::Storage,
+    ];
+    for value in &all {
+        match value {
+            TaskTableColumn::Id
+            | TaskTableColumn::Title
+            | TaskTableColumn::Status
+            | TaskTableColumn::Priority
+            | TaskTableColumn::Type
+            | TaskTableColumn::Labels
+            | TaskTableColumn::Assignee
+            | TaskTableColumn::Milestone
+            | TaskTableColumn::Updated
+            | TaskTableColumn::Storage => {}
+        }
+    }
+    all
+}
+
 fn every_type_selection() -> Vec<TypeSelection> {
     let all = vec![
         TypeSelection::Value {
@@ -1628,6 +1668,7 @@ fn every_union_token_is_recorded() {
     tokens.insert("DetailPlacement", unit_tokens(&every_detail_placement()));
     tokens.insert("CardOrder", unit_tokens(&every_card_order()));
     tokens.insert("GridColumn", unit_tokens(&every_grid_column()));
+    tokens.insert("TaskTableColumn", unit_tokens(&every_task_table_column()));
     tokens.insert("PeriodUnit", unit_tokens(&every_period_unit()));
     tokens.insert("TypeSelection", tag_tokens(&every_type_selection(), "kind"));
 

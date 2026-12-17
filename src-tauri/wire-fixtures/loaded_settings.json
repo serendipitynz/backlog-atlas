@@ -1,6 +1,6 @@
 {
   "settings": {
-    "schema_version": 8,
+    "schema_version": 9,
     "theme": "nord",
     "language": "en",
     "card_density": "l",
@@ -22,6 +22,14 @@
     "hidden_rows": [
       "retired"
     ],
+    "task_table_columns": [
+      "id",
+      "title",
+      "type",
+      "updated"
+    ],
+    "task_table_sort": "updated",
+    "task_table_descending": true,
     "backlog_cli": "/opt/backlog/backlog",
     "suppress_frontmatter_notice": true,
     "git_cli": "/opt/git/bin/git",
@@ -71,6 +79,6 @@
   },
   "status": {
     "state": "readOnly",
-    "version": 9
+    "version": 10
   }
 }
