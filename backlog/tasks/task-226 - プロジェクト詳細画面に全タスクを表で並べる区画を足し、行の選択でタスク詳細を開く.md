@@ -1,10 +1,10 @@
 ---
 id: TASK-226
 title: プロジェクト詳細画面に全タスクを表で並べる区画を足し、行の選択でタスク詳細を開く
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-29T09:12:00Z'
-updated_date: '2026-12-16T21:59:28Z'
+updated_date: '2026-12-17T01:24:24Z'
 labels:
   - ui
   - project-detail
