@@ -4,6 +4,7 @@ title: Backlog CLI v2.0.0 への対応方針を、Atlas を続ける理由と合
 status: To Do
 assignee: []
 created_date: '2026-12-19T22:46:05Z'
+updated_date: '2026-12-21T00:48:06Z'
 labels:
   - kind:research
 milestone: m-6
@@ -83,8 +84,14 @@ scale.rs に一時的なテストを足して `ProjectState::open` のスナッ�
 - `task list` は `[.] TASK-1` と `[sib] TASK-1` のように、プロジェクトの印を付けて同じ ID を並べる。
 - ブラウザの全タスク一覧（`SuperprojectTasksView`）は、全プロジェクトのタスクを「進行中・着手可・ブロック中・完了」の段階でまとめる一覧で、プロジェクトの行とステータスの列の盤面ではない。カンバンはプロジェクトごとにある。
 
+### CI の e2e
+
+2026-12-20 の PR#184 の CI（run 50567439217）で、e2e (ubuntu-24.04) は v2.0.0 の CLI で走った（ログの `backlog --version` が `2.0.0`）。テスト用のプロジェクトを作る段階で終了コード 1 になった。`scripts/e2e/environment.mjs` の `buildFixture` が呼ぶ `backlog init --defaults --no-git --agent-instructions none "Atlas E2E Fixture"` に、v2.0.0 は `unknown option '--agent-instructions'` を返す。v2.0.0 の `init --help` にこのオプションは無い。注記には `init` が AGENTS.md を作るか更新するとあり、作らせない手段は見当たらない。
+
+Atlas は起動する前に止まったので、登録からアプリの再起動までの経路は走っていない。この実行から分かるのは、e2e の準備段階が v2.0.0 で壊れることだけである。frontend、rust (macos-latest)、rust (windows-latest)、os-notify (macos-latest)、os-notify (windows-latest) は通った。
+
 ### 測っていないもの
 
-- CI の e2e (ubuntu-24.04) は最新の CLI を入れるので、v2.0.0 公開後の次の実行から v2.0.0 で走る。経路のタイトル編集は v2.0.0 でも成功したが、実際の結果はまだ見ていない。
+- Atlas の経路が v2.0.0 の CLI で通るかどうか。CI の e2e (ubuntu-24.04) は準備段階で止まり（上の「CI の e2e」）、経路は走っていない。経路のタイトル編集は手元の v2.0.0 では成功した。
 - Windows と Linux では測っていない。
 <!-- SECTION:NOTES:END -->
