@@ -2,8 +2,8 @@
 id: doc-5
 title: Backlog 更新アダプター 設計
 type: specification
-created_date: '2026-07-21 10:05'
-updated_date: '2026-11-29 01:58'
+created_date: '2026-07-21T10:05:00Z'
+updated_date: '2026-12-23T23:12:59Z'
 ---
 # Backlog 更新アダプター 設計
 
@@ -11,6 +11,8 @@ TASK-9 の設計。用語は [doc-1](doc-1)・[doc-2](doc-2) に従い、本書�
 前提は decision-1（Tauri/Rust）・decision-2（読み取りは Backlog 管理ファイルの直接解析、更新は Backlog CLI へ委譲）・doc-3（プロジェクト台帳）・doc-4（読み取り層）。
 
 **実測基準版**: 本書が「実測」と述べる記述は Backlog CLI v1.54.0 で確かめたものである（decision-7 の最低バージョン要件、decision-27）。個々の記述は版を名乗らない — 名乗るのは、2 つ以上の版の違いそのものを述べる版差記録だけである。最低バージョン要件が上がったら、本行の版と本書の実測記述を併せて測り直す。
+
+**本書の操作写像は、CLI の呼び出しを Atlas 自身の書き込みへ順に置き換えていく**（decision-53、2026-12-24）。移した操作は、移したタスクが本書の記述を改める。まだ移していない操作は、本書のとおり CLI へ委ねる。
 
 ## 1. 用語
 
@@ -202,6 +204,28 @@ v1.56.0 以降が新たに受け取るもののうち、Atlas が使わないも
 
 - **`decision create`・`decision edit` の `--context`・`--decision`・`--alternatives`・`--consequences`、`decision edit` の `--title`・`--superseded-by`、`decision view`（v1.56.0）**: Atlas は decision を書かない。節オプションで書いた decision の本文には節境界コメントが入り、読み取り層はそれを本文として持つ。
 - **`browser --host`（v1.56.0）と `browser export`（v1.57.0）**: 本書の操作写像に browser は無い。
+
+### 3.9 v1.57.4 から v2.0.5 で変わった挙動（TASK-227）
+
+3.8 と同じく、版の間で何が変わったかの記録である。対応の判断は decision-53 が持つ。v2.0.0 は 2026-12-20 に、v1.57.4 と並べて同じ操作列を流して測った。v2.0.2〜v2.0.5 の項は 2026-12-24 に上流のソースと移行ガイドを読んだもので、実行はしていない。
+
+- **最初のコマンドの前に、CLI が確認なしで管理ファイルを移行させる。** 書き換わるのは次のものである: タスクの `project:`（`labels` へ移る）、`archive/tasks/` にある完了したタスク（`completed/` へ移る）、文書の `tags:`（`labels:` へ移る）、`config.yml`。`backlog --version` は移行を起こさない。
+- **移行が起きる条件は v2.0.2 で変わった。** v2.0.0 は AGENTS.md の管理ブロックの版を見ていた。v2.0.5 は `config.yml` の `backlog_data_version` を見る。管理ブロックの無い AGENTS.md にブロックを足すのは、v2.0.2 からは `backlog init` だけである。
+- **Atlas が発行する形の 34 呼び出しのうち 7 件が、v2.0.0 では終了コード 1 で拒まれる。** どれもファイルは変わらない。
+
+| 発行の形 | v2.0.0 の扱い | v2 で通る形 |
+|---|---|---|
+| 担当者のいるタスクの `--assignee <値>`（2 件） | 引き継ぎの確認を求める | エラー文が示す revision を `--take-over` に渡す |
+| `--assignee ""` | 空の値を拒む | `--clear-assignees`（担当者がいれば `--take-over` も要る） |
+| 未チェックの受け入れ条件を残した `--status <最終 status>` | 受け入れ条件のチェックを求める | `--force` |
+| `doc create --type` | オプションが無い | 無い |
+| `doc update`（2 件） | サブコマンドが無い | `doc edit`。`--tags` は `--label`、空にするときは `--clear-labels` |
+
+- **`task demote` が振る番号が変わった。** v1.57.4 は昇格で空いた `DRAFT-1` を使い、v2.0.0 は使わずに `DRAFT-3` を振った。
+- **タスクに `workflow_history` と `field_updated_at` が書かれるようになった。** 読み取り層は縮退せずに読む。
+- **移行後の文書は、読み取り層では `tags` が空になる。** Atlas は `tags:` だけを読むためである。TASK-230 が直す。
+- **`init --agent-instructions` が無くなった。** v2.0.2 からは `--no-agent-instructions` がある。
+- **ワークスペースが入った。** `config.yml` の `projects:` にほかのプロジェクトを並べる。並べた側のプロジェクトでは、`--project` を付けない `task edit` が拒まれる。
 
 ## 4. 作業ディレクトリと引数配列渡し
 
