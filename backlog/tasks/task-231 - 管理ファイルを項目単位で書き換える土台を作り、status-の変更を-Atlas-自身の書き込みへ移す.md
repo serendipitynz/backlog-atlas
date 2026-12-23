@@ -4,6 +4,7 @@ title: 管理ファイルを項目単位で書き換える土台を作り、stat
 status: To Do
 assignee: []
 created_date: '2026-12-23T23:14:41Z'
+updated_date: '2026-12-23T23:23:17Z'
 labels:
   - kind:feature
 milestone: m-6
@@ -20,7 +21,7 @@ decision-53 §3・§4 の土台を作り、最初の操作として status の�
 
 土台は 3 つある。(1) frontmatter の 1 項目と本文の 1 節を、ほかのバイトを変えずに書き換える部分。(2) CLI と同じ場所と形の編集ロック。proper-lockfile の形式で、`backlog/.locks/` の下にディレクトリを作る。(3) 互換確認版の CLI で読めることと、CLI の結果との違いを確かめる検査。CI の `rust` ジョブには CLI が無いので、記録した見本との比較と、実物の CLI を使う実行経路をどう分けるかを着手時に決める。
 
-`updated_date` は更新し、`field_updated_at` と `workflow_history` には触れない。宣言されていない status は書かない。`onStatusChange` は実行せず、Git へのコミットもしない。その間も、読み取り専用にするかどうかの判定はアプリ全体で 1 つのままにする（decision-53 §8）。
+`updated_date` は更新し、`field_updated_at` と `workflow_history` には触れない。宣言されていない status は書かない。`onStatusChange` は実行せず、Git へのコミットもしない。CLI の版によって読み取り専用にする判定は、アプリ全体で 1 つのままにする（decision-53 §8）。
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
