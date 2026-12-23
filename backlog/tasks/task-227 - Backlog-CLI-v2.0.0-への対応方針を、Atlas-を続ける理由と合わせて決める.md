@@ -1,10 +1,10 @@
 ---
 id: TASK-227
 title: Backlog CLI v2.0.0 への対応方針を、Atlas を続ける理由と合わせて決める
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-19T22:46:05Z'
-updated_date: '2026-12-23T23:17:36Z'
+updated_date: '2026-12-23T23:41:36Z'
 labels:
   - kind:research
 milestone: m-6
