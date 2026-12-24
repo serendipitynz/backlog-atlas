@@ -1014,7 +1014,9 @@ export function readinessAvailability(readiness: CliReadiness | null): Availabil
     case "unavailable":
       return withheld(text.unavailable(readiness.detail));
     case "unsupported":
-      return withheld(text.unsupported(readiness.version, readiness.minimum));
+      return withheld(text.unsupported(readiness.version, readiness.minimum, readiness.limit));
+    case "tooNew":
+      return withheld(text.tooNew(readiness.version, readiness.minimum, readiness.limit));
   }
 }
 

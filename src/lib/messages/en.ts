@@ -209,8 +209,10 @@ export const EN: Catalog = {
       "(documents, milestones and new tasks are unaffected).",
     cliChecking: "Checking the backlog CLI",
     cliUnavailable: "The backlog CLI executable cannot be resolved",
-    cliUnsupported: (version: string, minimum: string) =>
-      `backlog CLI ${version} is outside the confirmed range (${minimum} or later is required)`,
+    cliUnsupported: (version: string, minimum: string, limit: string) =>
+      `backlog CLI ${version} is outside the confirmed range (needs ${minimum} or later, below ${limit})`,
+    cliTooNew: (version: string, minimum: string, limit: string) =>
+      `backlog CLI ${version} is too new for Atlas (needs ${minimum} or later, below ${limit})`,
     cliDegradedBand: (summary: string) =>
       `${summary}. Creates and updates cannot be issued (registry updates are unaffected).`,
     unwatchedBand: (reason: string) => `${reason} (the view may be older than the files).`,
@@ -542,8 +544,10 @@ export const EN: Catalog = {
       checking: "The backlog CLI is being checked",
       unavailable: (detail: string) =>
         `The backlog CLI executable cannot be resolved, so updates are not offered (${detail})`,
-      unsupported: (version: string, minimum: string) =>
-        `backlog CLI ${version} is outside the confirmed range, so updates are not offered (${minimum} or later is required)`,
+      unsupported: (version: string, minimum: string, limit: string) =>
+        `backlog CLI ${version} is outside the confirmed range, so updates are not offered (needs ${minimum} or later, below ${limit})`,
+      tooNew: (version: string, minimum: string, limit: string) =>
+        `backlog CLI ${version} is too new for Atlas, so updates are not offered (needs ${minimum} or later, below ${limit})`,
     },
     commandFailed: (what: string, how: string, reloadNote: string, stderr: string) =>
       `${what} failed (${how})${reloadNote}: ${stderr}`,

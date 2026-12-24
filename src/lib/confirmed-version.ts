@@ -1,7 +1,7 @@
 /**
  * Atlas's 動作確認済み版, for tests and fakes. Not imported by the app — decision-27 keeps this value
- * out of the shipped screens, and the one sentence that does name a version reads it off the
- * `unsupported` payload instead.
+ * out of the shipped screens, and the sentences that do name a version read it off the
+ * `unsupported` and `tooNew` payloads instead.
  *
  * The value comes from the recorded `cli_readiness.json`, whose `version` the Rust side builds from
  * `update.rs`'s `MIN_VERSION` (AGENTS「Tests」): the recorded ready payload stands for a CLI sitting

@@ -471,6 +471,14 @@ fn command_errors_are_recorded() {
                 readiness: CliReadiness::Unsupported {
                     version: "1.20.0".to_string(),
                     minimum: crate::update::MIN_VERSION.to_string(),
+                    limit: crate::update::DELEGATION_LIMIT.to_string(),
+                },
+            },
+            CommandError::UpdatesUnavailable {
+                readiness: CliReadiness::TooNew {
+                    version: "99.0.0".to_string(),
+                    minimum: crate::update::MIN_VERSION.to_string(),
+                    limit: crate::update::DELEGATION_LIMIT.to_string(),
                 },
             },
             CommandError::TaskNotFound {
@@ -1460,13 +1468,20 @@ fn every_cli_readiness() -> Vec<CliReadiness> {
         CliReadiness::Unsupported {
             version: String::new(),
             minimum: String::new(),
+            limit: String::new(),
+        },
+        CliReadiness::TooNew {
+            version: String::new(),
+            minimum: String::new(),
+            limit: String::new(),
         },
     ];
     for value in &all {
         match value {
             CliReadiness::Ready { .. }
             | CliReadiness::Unavailable { .. }
-            | CliReadiness::Unsupported { .. } => {}
+            | CliReadiness::Unsupported { .. }
+            | CliReadiness::TooNew { .. } => {}
         }
     }
     all

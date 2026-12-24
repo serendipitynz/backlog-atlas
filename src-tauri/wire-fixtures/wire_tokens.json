@@ -24,7 +24,8 @@
   "CliReadiness": [
     "ready",
     "unavailable",
-    "unsupported"
+    "unsupported",
+    "tooNew"
   ],
   "CommandError": [
     "ledger",

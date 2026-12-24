@@ -21,7 +21,17 @@
     "readiness": {
       "state": "unsupported",
       "version": "1.20.0",
-      "minimum": "1.54.0"
+      "minimum": "1.54.0",
+      "limit": "2.0.0"
+    }
+  },
+  {
+    "kind": "updatesUnavailable",
+    "readiness": {
+      "state": "tooNew",
+      "version": "99.0.0",
+      "minimum": "1.54.0",
+      "limit": "2.0.0"
     }
   },
   {

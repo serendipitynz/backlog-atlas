@@ -10,7 +10,6 @@ import {
 } from "./band";
 import { discardConfirmQuestion } from "./edit";
 import { CONFIRMED_CLI_VERSION } from "./confirmed-version";
-import type { CliReadiness } from "./wire";
 
 /** Nothing standing: every band below is raised by naming one input. */
 const QUIET: BandInputs = {
@@ -105,14 +104,20 @@ describe("CLI 縮退帯 (②)", () => {
     );
   });
 
-  it("names the version range when the CLI is out of it", () => {
-    const unsupported: CliReadiness = {
-      state: "unsupported",
-      version: "1.0.0",
-      minimum: CONFIRMED_CLI_VERSION,
-    };
-    expect(cliDegradedBand(unsupported)).toContain("1.0.0");
-    expect(cliDegradedBand(unsupported)).toContain(CONFIRMED_CLI_VERSION);
+  it("names the whole version range when the CLI is out of it, on either side", () => {
+    // The too-old side needs the upper end as well: told a minimum alone, the user installs the
+    // latest and lands on the other side.
+    const range = { minimum: CONFIRMED_CLI_VERSION, limit: "77.0.0" };
+    const tooOld = cliDegradedBand({ state: "unsupported", version: "0.9.9", ...range });
+    const tooNew = cliDegradedBand({ state: "tooNew", version: "88.0.0", ...range });
+    expect(tooOld).toContain("0.9.9");
+    expect(tooNew).toContain("88.0.0");
+    for (const band of [tooOld, tooNew]) {
+      expect(band).toContain(CONFIRMED_CLI_VERSION);
+      expect(band).toContain(range.limit);
+    }
+    expect(tooNew).toContain("新しすぎ");
+    expect(tooOld).not.toContain("新しすぎ");
   });
 
   it("stays independent of 台帳読取専用, each naming what the other's failure leaves working", () => {

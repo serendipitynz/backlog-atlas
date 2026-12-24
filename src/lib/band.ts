@@ -107,7 +107,7 @@ export function ledgerReadOnlyBand(): string {
  * The CLI state in as few words as the band has room for. Deliberately not `readinessAvailability`'s
  * sentence: that one is the 無効化理由 shown beside a withheld operation, where it has a line of its
  * own, and appending this band's scope to it would put two clauses on a line that must not wrap.
- * The three states stay apart for the reason `readinessAvailability` keeps them apart — 確認中 and
+ * The states stay apart for the reason `readinessAvailability` keeps them apart — 確認中 and
  * 検出できない lead the user to different acts.
  */
 function cliDegradedSummary(readiness: CliReadiness | null): string | null {
@@ -123,7 +123,9 @@ function cliDegradedSummary(readiness: CliReadiness | null): string | null {
     case "unavailable":
       return text.cliUnavailable;
     case "unsupported":
-      return text.cliUnsupported(readiness.version, readiness.minimum);
+      return text.cliUnsupported(readiness.version, readiness.minimum, readiness.limit);
+    case "tooNew":
+      return text.cliTooNew(readiness.version, readiness.minimum, readiness.limit);
   }
 }
 

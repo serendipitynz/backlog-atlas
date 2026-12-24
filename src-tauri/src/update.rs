@@ -29,9 +29,10 @@
 //!   always [`UpdateFailure::reload_required`], because a killed `backlog` may have written before
 //!   it died.
 //! - **縮退** (doc-5 §3.1/§5, decision-7, AC #5/#6): [`probe`] reads `backlog --version` and only a
-//!   version at or above the confirmed [`MIN_VERSION`] yields a [`CliCapability`]. [`run`] takes that
-//!   capability by reference, so an update is unreachable without a supported CLI — a missing or
-//!   too-old CLI degrades Atlas to read-only by construction, not by a flag a caller might forget.
+//!   version from [`MIN_VERSION`] up to but not including [`DELEGATION_LIMIT`] yields a
+//!   [`CliCapability`]. [`run`] takes that capability by reference, so an update is unreachable
+//!   without a supported CLI — a missing, too-old or too-new CLI degrades Atlas to read-only by
+//!   construction, not by a flag a caller might forget.
 //!   Operations the confirmed version cannot perform are unrepresentable or refused *before* any
 //!   process starts — currently the single-option AC replace, which cannot express which of the
 //!   replaced criteria are complete (doc-5 §3.1), so only the composite [`AcEdit::Replace`] exists.
@@ -58,12 +59,21 @@ use std::time::Duration;
 // --- version probe / capability (doc-5 §3.2, decision-7, AC #6) ---------------------------------
 
 /// The Backlog CLI version the operation map and its option allowlist were fixed against
-/// (decision-7 最低バージョン要件, doc-5 §3). This is the *minimum*; decision-7 fixes no upper
-/// bound, so any version at or above it is supported and unknown higher versions degrade only when
-/// the CLI itself rejects an option (surfaced here as an ordinary CLI failure, doc-5 §5).
+/// (decision-7 最低バージョン要件, doc-5 §3). This is the *minimum*; between it and
+/// [`DELEGATION_LIMIT`] an unknown higher version degrades only when the CLI itself rejects an option
+/// (surfaced here as an ordinary CLI failure, doc-5 §5).
 pub const MIN_VERSION: Version = Version {
     major: 1,
     minor: 54,
+    patch: 0,
+};
+
+/// 委譲上限 (decision-53 §8): the first version Atlas hands no update to. Waiting for the CLI to
+/// reject an option is not enough from here on: the first command migrates the project's files
+/// without asking, so the damage precedes any failure Atlas could report.
+pub const DELEGATION_LIMIT: Version = Version {
+    major: 2,
+    minor: 0,
     patch: 0,
 };
 
@@ -103,7 +113,7 @@ impl std::fmt::Display for Version {
 }
 
 /// What a `backlog --version` probe determined about the write-side CLI (doc-5 §3.2, decision-7,
-/// AC #6). Only [`CliStatus::Supported`] enables updates; the other two mean Atlas runs read-only
+/// AC #6). Only [`CliStatus::Supported`] enables updates; the others mean Atlas runs read-only
 /// (reading is file analysis and needs no CLI, decision-2).
 #[derive(Debug)]
 pub enum CliStatus {
@@ -113,13 +123,16 @@ pub enum CliStatus {
     /// The CLI ran but is below [`MIN_VERSION`], or reported a version we cannot parse. Its
     /// sub-commands/options are not the confirmed set, so updates are withheld (decision-7).
     Unsupported { version: String },
-    /// The CLI is at or above [`MIN_VERSION`]; updates are enabled.
+    /// The CLI is at or above [`DELEGATION_LIMIT`]. Apart from [`CliStatus::Unsupported`] because
+    /// the way out is the opposite one: this user has to install an older CLI, not a newer.
+    TooNew { version: String },
+    /// The CLI is within [`MIN_VERSION`] and [`DELEGATION_LIMIT`]; updates are enabled.
     Supported(CliCapability),
 }
 
-/// Proof the write-side CLI meets [`MIN_VERSION`] (AC #6). Constructed only by [`probe`] on a
+/// Proof the write-side CLI is in the supported range (AC #6). Constructed only by [`probe`] on a
 /// supported version and required by [`run`], so an update cannot be planned or launched without
-/// one — the read-only degradation for a missing/too-old CLI is enforced by this type.
+/// one — the read-only degradation for every other CLI is enforced by this type.
 #[derive(Debug, Clone)]
 pub struct CliCapability {
     version: Version,
@@ -154,6 +167,9 @@ pub fn probe(cli: &dyn BacklogCli) -> CliStatus {
         };
     }
     match Version::parse(&run.stdout) {
+        Some(version) if version >= DELEGATION_LIMIT => CliStatus::TooNew {
+            version: version.to_string(),
+        },
         Some(version) if version >= MIN_VERSION => CliStatus::Supported(CliCapability { version }),
         Some(version) => CliStatus::Unsupported {
             version: version.to_string(),
@@ -2092,12 +2108,30 @@ mod tests {
     }
 
     #[test]
-    fn a_newer_version_is_supported_no_upper_bound() {
-        // decision-7 fixes no upper bound; a higher version is supported and degrades only if the
-        // CLI later rejects an option (surfaced as an ordinary CLI failure).
+    fn the_range_ends_just_below_the_delegation_limit() {
+        // Derived from the constant for the reason the floor's test gives. The pre-release is there
+        // because it already carries the migration, though semver orders it below its release.
+        let last = Version {
+            major: DELEGATION_LIMIT.major - 1,
+            minor: u32::MAX,
+            patch: u32::MAX,
+        };
         let mut cli = FakeCli::supported();
-        cli.version = "2.0.0".to_string();
+        cli.version = last.to_string();
         assert!(matches!(probe(&cli), CliStatus::Supported(_)));
+
+        for reported in [
+            DELEGATION_LIMIT.to_string(),
+            format!("{DELEGATION_LIMIT}-beta.1"),
+            format!("{}.4.1", DELEGATION_LIMIT.major + 1),
+        ] {
+            let mut cli = FakeCli::supported();
+            cli.version = reported.clone();
+            assert!(
+                matches!(probe(&cli), CliStatus::TooNew { .. }),
+                "{reported} must not receive an update"
+            );
+        }
     }
 
     #[test]

@@ -430,7 +430,7 @@ const FAILURE_KINDS = unionValues<FailureKind["kind"]>()(
   "timedOut",
   "write",
 );
-const CLI_STATES = unionValues<CliReadiness["state"]>()("ready", "unavailable", "unsupported");
+const CLI_STATES = unionValues<CliReadiness["state"]>()("ready", "unavailable", "unsupported", "tooNew");
 const PROBE_OUTCOME_STATES = unionValues<ProbeOutcome["state"]>()("launched", "failed");
 const SETTINGS_STATES = unionValues<SettingsStatus["state"]>()(
   "stored",
@@ -1210,7 +1210,21 @@ describe("記録した payload の値の型が wire.ts の宣言と一致する"
       },
       {
         kind: "updatesUnavailable",
-        readiness: { state: "unsupported", version: "1.20.0", minimum: CONFIRMED_CLI_VERSION },
+        readiness: {
+          state: "unsupported",
+          version: "1.20.0",
+          minimum: CONFIRMED_CLI_VERSION,
+          limit: "2.0.0",
+        },
+      },
+      {
+        kind: "updatesUnavailable",
+        readiness: {
+          state: "tooNew",
+          version: "99.0.0",
+          minimum: CONFIRMED_CLI_VERSION,
+          limit: "2.0.0",
+        },
       },
       { kind: "taskNotFound", slug: "atlas", task_id: "TASK-99" },
       { kind: "unknownManagedFile", slug: "atlas", path: "/elsewhere/evil.md" },
