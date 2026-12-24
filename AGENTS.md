@@ -88,6 +88,8 @@ The value itself is decision-7's; these five rules are about its expression.
   to (the CLI 縮退 of `unsupported` and `tooNew`), and they read `CliReadiness`'s own
   fields. Write
   "CLI に手段が無い" and leave which version was measured to the doc (doc-11 §8).
+  **The 設定画面's「Backlog.md との互換性」区画 is the other exception** (decision-53 §7): it
+  states that range and the CLI found, and takes the range from `CliRange`.
 - **A note recording which version a fact was measured on keeps the version
   spelled out.** Do not point it at a constant, and do not fold a file's notes into
   one per-file declaration: rewriting each note is what forces the re-measurement,
