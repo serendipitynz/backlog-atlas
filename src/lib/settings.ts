@@ -30,6 +30,7 @@
 import type {
   AppSettings,
   CardDensity,
+  CliReadiness,
   CommandError,
   DetailPlacement,
   ExternalProgramSource,
@@ -222,6 +223,27 @@ export function probeSummary(outcome: ProbeOutcome): string {
  */
 export function programResolved(outcome: ProbeOutcome | null): boolean | null {
   return outcome === null ? null : outcome.state === "launched";
+}
+
+/**
+ * The CLI found, as the「Backlog.md との互換性」区画 states it (decision-53 §7). It reads the 縮退 判定
+ * itself rather than the 外部コマンド's own report, so the 区画 cannot disagree with whether Atlas
+ * is offering updates.
+ */
+export function foundCliText(readiness: CliReadiness | null): string {
+  const text = msg().settings;
+  if (readiness === null) {
+    return text.probePending;
+  }
+  switch (readiness.state) {
+    case "ready":
+      return readiness.version;
+    case "unavailable":
+      return text.cliNotFound;
+    case "unsupported":
+    case "tooNew":
+      return text.cliOutOfRange(readiness.version);
+  }
 }
 
 /**

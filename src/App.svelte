@@ -2092,6 +2092,8 @@
         ledgerPath={ledgerState.path}
         directoryPresent={settingsState.directoryPresent}
         programs={settingsState.programs}
+        cli={settingsState.cli}
+        cliRange={settingsState.cliRange}
         onsave={settingsCtl.save}
         onopenLocation={settingsCtl.openLocation}
         saving={overlayState.settingsSaving}
