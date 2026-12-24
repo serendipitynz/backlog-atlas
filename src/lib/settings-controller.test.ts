@@ -84,6 +84,7 @@ function harness(
     directoryPresent: () => Promise.resolve(true),
     openLocation: () => Promise.resolve(undefined),
     probeCli: () => new Promise((resolve) => pendingCli.push(resolve)),
+    cliRange: () => Promise.resolve({ minimum: CONFIRMED_CLI_VERSION, limit: "77.0.0" }),
     probeEditor: () => new Promise((resolve) => pendingEditor.push(resolve)),
     probePrograms: () => new Promise((resolve) => pendingPrograms.push(resolve)),
     notify: (text) => {
@@ -537,6 +538,7 @@ function portsOf(h: ReturnType<typeof harness>) {
     directoryPresent: () => Promise.resolve(true),
     openLocation: () => Promise.resolve(undefined),
     probeCli: () => Promise.resolve(READY),
+    cliRange: () => Promise.resolve({ minimum: CONFIRMED_CLI_VERSION, limit: "77.0.0" }),
     probeEditor: () => Promise.resolve(EDITOR),
     probePrograms: () => Promise.resolve([] as ExternalProgramReport[]),
     notify: (text: (() => string) | null) => h.notices.push(text?.() ?? null),

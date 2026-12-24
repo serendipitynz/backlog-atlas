@@ -32,6 +32,7 @@
   import {
     asCommandError,
     cliProbe,
+    cliRange,
     externalProgramsProbe,
     editorProbe,
     gitRemoteRead,
@@ -257,6 +258,7 @@
     directoryPresent: settingsDirectoryPresent,
     openLocation: settingsLocationOpen,
     probeCli: cliProbe,
+    cliRange,
     probeEditor: editorProbe,
     probePrograms: externalProgramsProbe,
     notify: (text) => (notice = text),
@@ -928,6 +930,8 @@
     // spawn a process for an answer that seldom moves — with アプリ設定 (doc-5 §4 順序 1), or with a CLI
     // replaced outside Atlas.
     await settingsCtl.probeCli();
+    // Not awaited: only the 設定モーダル reads it.
+    void settingsCtl.readCliRange();
     // The ledger file's location (doc-3 §2.1). One path resolution, and it cannot change while the app
     // runs, so it is read once here rather than each time the 設定モーダル opens.
     await ledger.locate();

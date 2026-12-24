@@ -24,6 +24,7 @@ import { DEFAULT_CARD_ORDER, restoredColumns, unreadableDetail, type GridColumn 
 import type {
   AppSettings,
   CardOrder,
+  CliRange,
   CliReadiness,
   CommandError,
   DetailPlacement,
@@ -70,6 +71,8 @@ export interface SettingsState {
    * panel shows as "確認中" rather than as "no CLI" — the two lead to different user actions.
    */
   cli: CliReadiness | null;
+  /** The versions Atlas hands updates to (decision-53 §7). `null` until the one read of it answers. */
+  cliRange: CliRange | null;
   /**
    * Which 外部エディタ経路 launch methods this environment has (doc-8 §7). `null` until the probe answers,
    * which the panel shows as 確認中 rather than as "no editor" — the two differ in what the user would do
@@ -120,6 +123,7 @@ export function initialSettingsState(): SettingsState {
     directoryPresent: null,
     programs: null,
     cli: null,
+    cliRange: null,
     editor: null,
     placement: "sidebar",
     placementFailure: null,
@@ -141,6 +145,7 @@ export interface SettingsControllerPorts {
    */
   openLocation: () => Promise<unknown>;
   probeCli: () => Promise<CliReadiness>;
+  cliRange: () => Promise<CliRange>;
   probeEditor: () => Promise<EditorReadiness>;
   probePrograms: () => Promise<ExternalProgramReport[]>;
   /** Raise or take down the ⑤ 通知 (doc-11 §4). The band is the shell's — every writer reaches it here. */
@@ -198,6 +203,8 @@ export interface SettingsController {
    * lands: clearing it would withhold every edit control behind the モーダル for the length of a launch.
    */
   refreshCli: () => Promise<void>;
+  /** Read the versions Atlas hands updates to. Once per run — they are constants of the build. */
+  readCliRange: () => Promise<void>;
   /**
    * 外部エディタ経路 の probe (doc-8 §7). Run after the settings are read, because 起動指定の解決順 starts
    * at アプリ設定 — probing first would report `$EDITOR` as the editor in effect when a setting outranks
@@ -517,6 +524,13 @@ export function createSettingsController(
       }
     },
     refreshCli,
+    async readCliRange(): Promise<void> {
+      try {
+        state.cliRange = await ports.cliRange();
+      } catch {
+        state.cliRange = null;
+      }
+    },
     async probeEditor(): Promise<void> {
       // Left `null` on failure — the panel then withholds both launch controls as 確認中, which is what
       // the state actually is; the notice says why it will stay that way.
