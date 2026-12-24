@@ -744,7 +744,7 @@ export const ja = {
       unavailable: (detail: string) =>
         `backlog CLI の実行ファイルを解決できないため更新操作を提供しません（${detail}）`,
       /**
-       * **This and `tooNew` are the screen sentences that name a version** (decision-27 §2): their
+       * **This and `tooNew` name a version, as only the 設定画面's 互換性 区画 also does** (decision-27 §2): their
        * subject *is* the difference between the user's CLI and the range Atlas hands updates to, and
        * the numbers are read off `CliReadiness` rather than spelled here.
        */
@@ -1424,6 +1424,14 @@ export const ja = {
     editorProgramLabel: "プログラム",
     editorProgramPlaceholder: "/Applications/… または code",
     editorArgsLabel: "引数（1 行 1 つ）",
+    compatibilityHeading: "Backlog.md との互換性",
+    compatibilityHint: "Atlas は、対応する範囲の Backlog CLI を使って更新します。",
+    cliRangeTerm: "対応する範囲",
+    cliRange: (minimum: string, limit: string) => `${minimum} 以上 ${limit} 未満`,
+    foundCliTerm: "見つかった CLI",
+    /** 起動できても `--version` が失敗した CLI も同じ状態で届くので、「見つからない」だけでは述べない。 */
+    cliNotFound: "見つからないか、実行できません",
+    cliOutOfRange: (version: string) => `${version}（範囲外）`,
     locationHeading: "ファイルの場所",
     /** カード情報量 (doc-7 §3) の 3 段, each naming what it adds over the one before. */
     cardDensity: {

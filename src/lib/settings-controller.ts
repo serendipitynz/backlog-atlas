@@ -24,6 +24,7 @@ import { DEFAULT_CARD_ORDER, restoredColumns, unreadableDetail, type GridColumn 
 import type {
   AppSettings,
   CardOrder,
+  CliRange,
   CliReadiness,
   CommandError,
   DetailPlacement,
@@ -70,6 +71,8 @@ export interface SettingsState {
    * panel shows as "確認中" rather than as "no CLI" — the two lead to different user actions.
    */
   cli: CliReadiness | null;
+  /** The versions Atlas hands updates to (decision-53 §7). `null` until the one read of it answers. */
+  cliRange: CliRange | null;
   /**
    * Which 外部エディタ経路 launch methods this environment has (doc-8 §7). `null` until the probe answers,
    * which the panel shows as 確認中 rather than as "no editor" — the two differ in what the user would do
@@ -120,6 +123,7 @@ export function initialSettingsState(): SettingsState {
     directoryPresent: null,
     programs: null,
     cli: null,
+    cliRange: null,
     editor: null,
     placement: "sidebar",
     placementFailure: null,
@@ -141,6 +145,7 @@ export interface SettingsControllerPorts {
    */
   openLocation: () => Promise<unknown>;
   probeCli: () => Promise<CliReadiness>;
+  cliRange: () => Promise<CliRange>;
   probeEditor: () => Promise<EditorReadiness>;
   probePrograms: () => Promise<ExternalProgramReport[]>;
   /** Raise or take down the ⑤ 通知 (doc-11 §4). The band is the shell's — every writer reaches it here. */
@@ -193,6 +198,13 @@ export interface SettingsController {
   refreshDirectory: () => Promise<void>;
   /** 起動時の CLI probe (doc-5 §5 縮退). A rejection *is* an answer here: 発行不能, with the reason. */
   probeCli: () => Promise<void>;
+  /**
+   * Probe the CLI again, for a 設定モーダル being opened. The previous answer stands until the new one
+   * lands: clearing it would withhold every edit control behind the モーダル for the length of a launch.
+   */
+  refreshCli: () => Promise<void>;
+  /** Read the versions Atlas hands updates to. Once per run — they are constants of the build. */
+  readCliRange: () => Promise<void>;
   /**
    * 外部エディタ経路 の probe (doc-8 §7). Run after the settings are read, because 起動指定の解決順 starts
    * at アプリ設定 — probing first would report `$EDITOR` as the editor in effect when a setting outranks
@@ -294,13 +306,14 @@ export function createSettingsController(
    * corrects it until the next probe, and a stale 帯 is not merely a display: it decides whether edit
    * controls are offered at all.
    *
-   * Two counters rather than one, because the values have different writers. `saveRefresh` guards what
-   * only the post-save refresh writes; `programsRefresh` guards the panel, which 設定モーダルを開く also
-   * refreshes. One shared counter would let an open discard an in-flight save's 帯 answer — and nothing
-   * would re-issue it.
+   * One counter per value, because the values have different writers. `saveRefresh` guards the editor,
+   * which only the post-save refresh writes again; the other two guard what 設定モーダルを開く refreshes
+   * as well. One shared counter would let an open discard an in-flight save's editor answer — and
+   * nothing would re-issue it.
    */
   let saveRefresh = 0;
   let programsRefresh = 0;
+  let cliRefresh = 0;
   /**
    * Which probe of the folder is the current one. Two can be in flight — the startup one and the one a
    * 設定 open issues over it — and without this the later *answer* wins rather than the later *question*:
@@ -427,14 +440,19 @@ export function createSettingsController(
     // Separate from the 解決結果の表示's own `backlog` row on purpose (decision-29): that row says whether
     // the program started, this says whether its version meets `MIN_VERSION`. Deriving one from the other
     // would make the band answer a question it does not ask.
+    await refreshCli();
+  }
+
+  async function refreshCli(): Promise<void> {
+    const run = (cliRefresh += 1);
     try {
       const probed = await ports.probeCli();
-      if (run !== saveRefresh) {
+      if (run !== cliRefresh) {
         return;
       }
       state.cli = probed;
     } catch (error) {
-      if (run !== saveRefresh) {
+      if (run !== cliRefresh) {
         return;
       }
       const detail = unreadableDetail(ports.commandError(error));
@@ -493,10 +511,24 @@ export function createSettingsController(
       }
     },
     async probeCli(): Promise<void> {
+      const run = (cliRefresh += 1);
+      let answer: CliReadiness;
       try {
-        state.cli = await ports.probeCli();
+        answer = await ports.probeCli();
       } catch (error) {
-        state.cli = { state: "unavailable", detail: unreadableDetail(ports.commandError(error)) };
+        answer = { state: "unavailable", detail: unreadableDetail(ports.commandError(error)) };
+      }
+      // The モーダル can be opened while this launch is still running, and its probe is the newer one.
+      if (run === cliRefresh) {
+        state.cli = answer;
+      }
+    },
+    refreshCli,
+    async readCliRange(): Promise<void> {
+      try {
+        state.cliRange = await ports.cliRange();
+      } catch {
+        state.cliRange = null;
       }
     },
     async probeEditor(): Promise<void> {

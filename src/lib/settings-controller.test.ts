@@ -84,6 +84,7 @@ function harness(
     directoryPresent: () => Promise.resolve(true),
     openLocation: () => Promise.resolve(undefined),
     probeCli: () => new Promise((resolve) => pendingCli.push(resolve)),
+    cliRange: () => Promise.resolve({ minimum: CONFIRMED_CLI_VERSION, limit: "77.0.0" }),
     probeEditor: () => new Promise((resolve) => pendingEditor.push(resolve)),
     probePrograms: () => new Promise((resolve) => pendingPrograms.push(resolve)),
     notify: (text) => {
@@ -135,6 +136,10 @@ function harness(
       saveFails = next;
     },
     landCli: (value: CliReadiness) => pendingCli.shift()?.(value),
+    landCliAt: (index: number, value: CliReadiness) => {
+      const [resolve] = pendingCli.splice(index, 1);
+      resolve?.(value);
+    },
     landEditor: (value: EditorReadiness) => pendingEditor.shift()?.(value),
     /**
      * Land one probe out of order, by which call issued it. `0` is the oldest still in flight — landing
@@ -354,6 +359,30 @@ describe("起動時の probe", () => {
     expect(h.state.cli).toEqual(READY);
   });
 
+  it("設定モーダルが後から始めた probe を、遅れて届いた起動時の答えで上書きしない", async () => {
+    const h = harness();
+    const startup = h.controller.probeCli();
+    const opened = h.controller.refreshCli();
+    h.landCliAt(1, READY);
+    await opened;
+    h.landCliAt(0, { state: "unavailable", detail: "古い答え" });
+    await startup;
+
+    expect(h.state.cli).toEqual(READY);
+  });
+
+  it("問い直す間は前の答えを保つ", async () => {
+    const h = harness();
+    const startup = h.controller.probeCli();
+    h.landCli(READY);
+    await startup;
+
+    void h.controller.refreshCli();
+    await h.settle();
+
+    expect(h.state.cli).toEqual(READY);
+  });
+
   /**
    * **CLI の probe は、拒否そのものが答えである（doc-5 §5）。** `null` のままにすると画面はそれを 確認中 と
    * 読み、**縮退帯 が立たないまま編集の控えが理由なしに保留される** — doc-11 §5 が禁じている形そのもので、
@@ -509,6 +538,7 @@ function portsOf(h: ReturnType<typeof harness>) {
     directoryPresent: () => Promise.resolve(true),
     openLocation: () => Promise.resolve(undefined),
     probeCli: () => Promise.resolve(READY),
+    cliRange: () => Promise.resolve({ minimum: CONFIRMED_CLI_VERSION, limit: "77.0.0" }),
     probeEditor: () => Promise.resolve(EDITOR),
     probePrograms: () => Promise.resolve([] as ExternalProgramReport[]),
     notify: (text: (() => string) | null) => h.notices.push(text?.() ?? null),

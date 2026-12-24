@@ -1081,6 +1081,13 @@ export const EN: Catalog = {
     editorProgramLabel: "Program",
     editorProgramPlaceholder: "/Applications/… or code",
     editorArgsLabel: "Arguments (one per line)",
+    compatibilityHeading: "Compatibility with Backlog.md",
+    compatibilityHint: "Atlas makes its updates through a Backlog CLI in the supported range.",
+    cliRangeTerm: "Supported range",
+    cliRange: (minimum: string, limit: string) => `${minimum} or later, below ${limit}`,
+    foundCliTerm: "CLI found",
+    cliNotFound: "Not found, or cannot be run",
+    cliOutOfRange: (version: string) => `${version} (out of range)`,
     locationHeading: "File locations",
     cardDensity: {
       s: "S (ID, priority, marks, title on 1 line)",

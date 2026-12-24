@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 
 use crate::body_image::ImageRefusal;
 use crate::commands::{
-    CliReadiness, CommandError, CommitSearch, LedgerRefusal, LedgerResponse, ProjectLoad,
+    CliRange, CliReadiness, CommandError, CommitSearch, LedgerRefusal, LedgerResponse, ProjectLoad,
     ProjectSnapshot, RegisterResponse, ReloadEvent, TaskHistory, TaskView, UpdateResult,
 };
 use crate::domain::{
@@ -801,6 +801,11 @@ fn cli_readiness_is_recorded() {
             version: crate::update::MIN_VERSION.to_string(),
         },
     );
+}
+
+#[test]
+fn cli_range_is_recorded() {
+    recorded("cli_range.json", &CliRange::delegated());
 }
 
 // --- every serde token, so an unrecorded variant is anchored too -------------------------------

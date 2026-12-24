@@ -44,6 +44,7 @@
     editorArgsText,
     editorCommandOf,
     emptyStorageWarning,
+    foundCliText,
     isDirty,
     mergeDraft,
     openLocationAvailability,
@@ -65,6 +66,8 @@
   import type {
     AppSettings,
     CardDensity,
+    CliRange,
+    CliReadiness,
     DetailPlacement,
     ExternalProgramReport,
     LoadedSettings,
@@ -107,6 +110,9 @@
      * band down, the screen then said nothing at all about the one command it exists for.
      */
     programs: ExternalProgramReport[] | null;
+    /** 縮退 判定 as the whole app holds it (doc-5 §5), and the range it was judged against. */
+    cli: CliReadiness | null;
+    cliRange: CliRange | null;
     /**
      * Persist the draft. Resolves with the failure's text, or `null` on success.
      *
@@ -160,6 +166,8 @@
     ledgerPath,
     directoryPresent,
     programs,
+    cli,
+    cliRange,
     onsave,
     onopenLocation,
     saving,
@@ -656,6 +664,21 @@
         </label>
       </section>
 
+      <!-- Backlog.md との互換性 (decision-53 §7, doc-11 §8). The range has its own row and does not
+           wait on the probe, so a CLI that is missing or out of range still leaves it readable. -->
+      <section class="facts">
+        <h3>{t().settings.compatibilityHeading}</h3>
+        <p class="hint">{t().settings.compatibilityHint}</p>
+        <dl>
+          {#if cliRange !== null}
+            <dt>{t().settings.cliRangeTerm}</dt>
+            <dd>{t().settings.cliRange(cliRange.minimum, cliRange.limit)}</dd>
+          {/if}
+          <dt>{t().settings.foundCliTerm}</dt>
+          <dd class:unmet={cli !== null && cli.state !== "ready"}>{foundCliText(cli)}</dd>
+        </dl>
+      </section>
+
       <!-- ファイルの場所 (doc-3 §2.1) — Atlas 自身が書く 2 つのファイルの保存場所を述べる唯一の区画。
            Moved out of the foot and into the form (TASK-74/75): the 下部操作行 holds the two exits and
            nothing else, and a path belongs beside the control that opens it — 開く操作の隣がパスの置き場,
@@ -663,7 +686,7 @@
            台帳ファイル joined it in TASK-136, which took the path off the 登録モーダル. Both rows sit in
            one 区画 because the control opens the *folder*, and the folder is the same one — a second
            区画 with its own heading would put the 台帳 beside a control that never mentions it. -->
-      <section class="location">
+      <section class="facts location">
         <h3>{t().settings.locationHeading}</h3>
         <dl>
           {#if settingsPath !== null}
@@ -912,7 +935,7 @@
     gap: 0.4rem;
   }
 
-  .location {
+  .facts {
     dl {
       margin: 0;
     }
@@ -924,8 +947,19 @@
       opacity: 0.7;
     }
 
+    dd {
+      margin: 0;
+      font-size: var(--text-md);
+      overflow-wrap: anywhere;
+    }
+
     dd + dt {
       margin-top: 0.3rem;
+    }
+
+    // The 外部コマンド 行's own colour for a command Atlas cannot use.
+    .unmet {
+      color: var(--mark-inconsistent);
     }
 
     .row {

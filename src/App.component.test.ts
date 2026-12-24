@@ -25,6 +25,7 @@ import App from "./App.svelte";
 import { byLabel, byText, cleanup, click, fill, only, press, render } from "./lib/render";
 import { BODY_LINK_CLASS } from "./lib/markdown";
 import { CONFIRMED_CLI_VERSION } from "./lib/confirmed-version";
+import recordedCliRange from "../src-tauri/wire-fixtures/cli_range.json";
 import {
   answers,
   deferred,
@@ -50,7 +51,7 @@ import { closeWithoutSavingLabel, saveLabel } from "./lib/settings";
 import { MAC_KEYBOARD } from "./lib/platform";
 import { shortcuts } from "./lib/shortcuts";
 import { msg } from "./lib/messages";
-import type { ProjectLoad, UpdateResult } from "./lib/wire";
+import type { CliReadiness, ProjectLoad, UpdateResult } from "./lib/wire";
 
 /**
  * Let the boundary calls awaited in `onMount` settle, applying what each one changed.
@@ -264,7 +265,8 @@ describe("起動時の設定・workspace・監視の順序", () => {
     answers.cli = { state: "ready", version: CONFIRMED_CLI_VERSION };
     await saveSomethingInSettings(host);
 
-    expect(madeTo("cli_probe")).toHaveLength(2);
+    // 起動時・設定モーダルを開いたとき・保存の後の 3 回。
+    expect(madeTo("cli_probe")).toHaveLength(3);
     expect(host.querySelector('[data-band="cliDegraded"]')).toBeNull();
     // 保存で問い直すのは 3 つとも。外部エディタ（doc-8 §7 起動指定の解決順）と 解決結果の表示
     // （decision-29）は先に入っており、縮退帯だけが落ちていた。
@@ -291,8 +293,11 @@ describe("起動時の設定・workspace・監視の順序", () => {
     // 外部コマンドが 3 つ（各 5 秒上限）、CLI が 1 つ（30 秒上限。doc-5 §5）なので、窓は実時間で開く。
     const host = await startWith([loaded("atlas", [TASK])]);
     // 起動時の probe も同じ fake を通るので、hold は起動を終えてから張る。
+    // 設定モーダルを開いたときの probe が先に 1 つ取るので、そちらは解決済みで渡す。
+    const opened = deferred<void>();
+    opened.resolve();
     const hold = deferred<void>();
-    answers.cliProbeHolds = [hold];
+    answers.cliProbeHolds = [opened, hold];
     await saveSomethingInSettings(host);
 
     // probe は握られたままだが、書き込みは landed しているのでモーダルは下りている。
@@ -309,7 +314,10 @@ describe("起動時の設定・workspace・監視の順序", () => {
     const host = await startWith([loaded("atlas", [TASK])]);
     const first = deferred<void>();
     const second = deferred<void>();
-    answers.cliProbeHolds = [first, second];
+    // 保存の前に設定モーダルを開くたび、その probe が 1 つ取る。そちらは解決済みで渡す。
+    const opened = deferred<void>();
+    opened.resolve();
+    answers.cliProbeHolds = [opened, first, opened, second];
 
     answers.cli = { state: "unavailable", detail: "古い答え" };
     await saveSomethingInSettings(host); // 1 回目: 解決できない、を握ったまま
@@ -360,6 +368,46 @@ describe("起動時の設定・workspace・監視の順序", () => {
     click(host.querySelectorAll<HTMLElement>(".command .help")[0]);
     expect(host.textContent).toContain("/新しい/backlog");
     expect(host.textContent).not.toContain("/古い/backlog");
+  });
+
+  function compatibilityRows(host: HTMLElement): Record<string, string> {
+    const section = [...host.querySelectorAll("section")].find(
+      (candidate) =>
+        candidate.querySelector("h3")?.textContent === msg().settings.compatibilityHeading,
+    );
+    if (section === undefined) {
+      throw new Error("互換性 区画 not found");
+    }
+    return Object.fromEntries(
+      [...section.querySelectorAll("dt")].map((term) => [
+        term.textContent ?? "",
+        term.nextElementSibling?.textContent ?? "",
+      ]),
+    );
+  }
+
+  it("対応する CLI の範囲は、CLI が見つからなくても範囲の外でも読める", async () => {
+    const { minimum, limit } = recordedCliRange;
+    const text = msg().settings;
+    const range = text.cliRange(minimum, limit);
+    const cases: [CliReadiness, string][] = [
+      [{ state: "ready", version: CONFIRMED_CLI_VERSION }, CONFIRMED_CLI_VERSION],
+      [{ state: "unavailable", detail: "not on PATH" }, text.cliNotFound],
+      [{ state: "unsupported", version: "0.9.0", minimum, limit }, text.cliOutOfRange("0.9.0")],
+      [{ state: "tooNew", version: "99.0.0", minimum, limit }, text.cliOutOfRange("99.0.0")],
+    ];
+    const host = await startWith([loaded("atlas", [TASK])]);
+    for (const [readiness, found] of cases) {
+      answers.cli = readiness;
+      openSettingsPanel(host);
+      await settled();
+      expect(compatibilityRows(host)).toEqual({
+        [text.cliRangeTerm]: range,
+        [text.foundCliTerm]: found,
+      });
+      click(byText(host, "footer button", closeWithoutSavingLabel()));
+      await settled();
+    }
   });
 
   it("継続検出の適用が終わるまで保存中のままにする", async () => {

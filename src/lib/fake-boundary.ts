@@ -17,6 +17,7 @@
 
 import type {
   AppSettings,
+  CliRange,
   CliReadiness,
   EditorLaunch,
   ExternalProgramReport,
@@ -40,6 +41,7 @@ import type {
 } from "./wire";
 import { CONFIG } from "./fixtures";
 import { CONFIRMED_CLI_VERSION } from "./confirmed-version";
+import recordedCliRange from "../../src-tauri/wire-fixtures/cli_range.json";
 
 /** One boundary call, in the order it was made. */
 export interface Recorded {
@@ -494,6 +496,9 @@ export const commandFakes = {
       }
       return answer;
     }),
+
+  cliRange: (): Promise<CliRange> =>
+    record("cli_range", [], () => Promise.resolve(recordedCliRange)),
 
   externalProgramsProbe: (): Promise<ExternalProgramReport[]> =>
     record("external_programs_probe", [], async () => {
