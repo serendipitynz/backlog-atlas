@@ -187,9 +187,10 @@ pub enum ProjectLoad {
 /// `minimum` and `limit` ride on the two out-of-range states alone. They are there for the sentences
 /// that state the *difference* between the user's CLI and the range Atlas hands updates to; no other
 /// screen text names a version (decision-27). `Unsupported` carries `limit` too: told only a minimum,
-/// that user installs the latest and lands in `TooNew`. Adding it to `Ready` would offer a value the reasons shown there must not use: those
-/// reasons appear while readiness is `Unavailable` too, which the frontend constructs itself and has no
-/// version to fill in, so they name what the CLI cannot do without dating it.
+/// that user installs the latest and lands in `TooNew`. Adding them to `Ready` would offer values the
+/// reasons shown there must not use: those reasons appear while readiness is `Unavailable` too, which
+/// the frontend constructs itself and has no version to fill in, so they name what the CLI cannot do
+/// without dating it.
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
 pub enum CliReadiness {

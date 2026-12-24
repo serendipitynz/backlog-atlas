@@ -147,9 +147,10 @@ jobs:
           workspaces: src-tauri -> target
 
       # The same line README gives, because this job is meant to be what a reader's machine looks
-      # like. The major is pinned while Atlas hands no update to v2 (decision-53 §8). `npm` rather than `pnpm` for the same reason — README says `npm install -g`.
-      # AGENTS.md Toolchain bans npm *in this repository* because it would write a second lockfile;
-      # a global install writes nothing here.
+      # like. The major is pinned while Atlas hands no update to v2 (decision-53 §8). `npm` rather
+      # than `pnpm` for the same reason — README says `npm install -g`. AGENTS.md Toolchain bans npm
+      # *in this repository* because it would write a second lockfile; a global install writes
+      # nothing here.
       - run: npm install -g backlog.md@1
       - run: backlog --version
 
