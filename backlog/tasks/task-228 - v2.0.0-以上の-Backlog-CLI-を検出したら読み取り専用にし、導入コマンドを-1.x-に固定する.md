@@ -1,10 +1,10 @@
 ---
 id: TASK-228
 title: v2.0.0 以上の Backlog CLI を検出したら読み取り専用にし、導入コマンドを 1.x に固定する
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-23T23:13:43Z'
-updated_date: '2026-12-24T00:09:49Z'
+updated_date: '2026-12-24T02:36:15Z'
 labels:
   - kind:feature
 milestone: m-6
