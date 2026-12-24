@@ -185,6 +185,7 @@ pub fn run() {
             commands::external_programs_probe,
             // Update path: guarded by the pre-update version check and a probed CLI capability.
             commands::cli_probe,
+            commands::cli_range,
             commands::update_apply
         ])
         .run(tauri::generate_context!())

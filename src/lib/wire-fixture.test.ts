@@ -35,6 +35,7 @@ import { CONFIRMED_CLI_VERSION } from "./confirmed-version";
 import type {
   AcceptanceCriterion,
   AppSettings,
+  CliRange,
   CliReadiness,
   Comment,
   Commit,
@@ -695,6 +696,7 @@ describe("Rust が記録した payload の項目が wire.ts と一致する", ()
     // Listed rather than counted: a payload recorded on the Rust side with no reader here would
     // otherwise be a fixture that pins the Rust shape and tells the frontend nothing.
     expect(Object.keys(RECORDED).map((key) => key.slice(DIR.length + 1)).sort()).toEqual([
+      "cli_range.json",
       "cli_readiness.json",
       "command_errors.json",
       "commit_search_no_repository.json",
@@ -1179,6 +1181,16 @@ describe("記録した payload の値の型が wire.ts の宣言と一致する"
     // The other answer, which has no shape to record: `null` is 照会の縮退 and "already the published
     // build" at once, and the line says nothing for it.
     expect(releaseNoticeText(null)).toBeNull();
+  });
+
+  it("CliRange — Atlas が更新を委ねる CLI の範囲", () => {
+    const range = fixture<CliRange>("cli_range.json");
+    expect(keysOf(range)).toEqual(keysOfType<CliRange>()("minimum", "limit"));
+    sameValueTypes("cli_range", range, {
+      minimum: CONFIRMED_CLI_VERSION,
+      limit: "77.0.0",
+    } satisfies CliRange);
+    expect(range.minimum).toBe(CONFIRMED_CLI_VERSION);
   });
 
   it("CliReadiness と外部エディタ経路", () => {

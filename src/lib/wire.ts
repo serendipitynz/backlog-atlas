@@ -494,14 +494,24 @@ export interface UpdateRequest {
 /**
  * `minimum` is Atlas's 動作確認済み版 (Rust's `MIN_VERSION`, decision-7) and `limit` the 委譲上限
  * (decision-53 §8), the first version out of range. They ride on the two out-of-range states alone,
- * because those are the only screen texts naming a version: they state the difference between the
- * user's CLI and that range, and every part has to be there to state it (decision-27).
+ * because their sentences state the difference between the user's CLI and that range, and every part
+ * has to be there to state it. The one other screen text naming a version reads [`CliRange`]
+ * (decision-27).
  */
 export type CliReadiness =
   | { state: "ready"; version: string }
   | { state: "unavailable"; detail: string }
   | { state: "unsupported"; version: string; minimum: string; limit: string }
   | { state: "tooNew"; version: string; minimum: string; limit: string };
+
+/**
+ * The Backlog CLI versions Atlas hands updates to (decision-53 §7): `minimum` or later, below `limit`.
+ * Independent of the probe, so it is there for a CLI that was not found as well.
+ */
+export interface CliRange {
+  minimum: string;
+  limit: string;
+}
 
 /**
  * 解決結果の出どころ (decision-29): which step of the 外部コマンド解決の順序 produced the program in

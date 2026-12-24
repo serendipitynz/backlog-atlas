@@ -16,6 +16,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import type {
   AppSettings,
+  CliRange,
   CliReadiness,
   CommandError,
   EditorLaunch,
@@ -239,6 +240,11 @@ export function settingsLocationOpen(): Promise<EditorLaunch> {
  */
 export function cliProbe(): Promise<CliReadiness> {
   return invoke<CliReadiness>("cli_probe");
+}
+
+/** The Backlog CLI versions Atlas hands updates to (decision-53 §7). Constant for the run. */
+export function cliRange(): Promise<CliRange> {
+  return invoke<CliRange>("cli_range");
 }
 
 /**

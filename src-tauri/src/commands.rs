@@ -185,8 +185,8 @@ pub enum ProjectLoad {
 /// that is a normal degraded mode rather than an error to report after an edit fails.
 ///
 /// `minimum` and `limit` ride on the two out-of-range states alone. They are there for the sentences
-/// that state the *difference* between the user's CLI and the range Atlas hands updates to; no other
-/// screen text names a version (decision-27). `Unsupported` carries `limit` too: told only a minimum,
+/// that state the *difference* between the user's CLI and the range Atlas hands updates to; the one
+/// other screen text naming a version reads [`CliRange`] instead (decision-27). `Unsupported` carries `limit` too: told only a minimum,
 /// that user installs the latest and lands in `TooNew`. Adding them to `Ready` would offer values the
 /// reasons shown there must not use: those reasons appear while readiness is `Unavailable` too, which
 /// the frontend constructs itself and has no version to fill in, so they name what the CLI cannot do
@@ -1999,6 +1999,31 @@ pub fn bring_to_front(app: &AppHandle) {
 pub fn cli_probe(app: AppHandle) -> CliReadiness {
     let settings = current_settings(&app);
     update::probe(&SystemBacklog::resolve(settings.backlog_cli.as_deref())).into()
+}
+
+/// The Backlog CLI versions Atlas hands updates to, for the 設定画面's「Backlog.md との互換性」区画
+/// (decision-53 §7). `limit` is the first version out of range.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CliRange {
+    pub minimum: String,
+    pub limit: String,
+}
+
+impl CliRange {
+    pub(crate) fn delegated() -> Self {
+        CliRange {
+            minimum: update::MIN_VERSION.to_string(),
+            limit: update::DELEGATION_LIMIT.to_string(),
+        }
+    }
+}
+
+/// Apart from [`cli_probe`] so that the range is there whatever the probe finds, a missing CLI
+/// included.
+#[tauri::command]
+pub fn cli_range() -> CliRange {
+    CliRange::delegated()
 }
 
 /// 解決結果の表示 (decision-29): what each 外部コマンド resolves to right now, and whether it starts.
