@@ -83,9 +83,10 @@ The value itself is decision-7's; these five rules are about its expression.
   derive it from that constant; the frontend's tests and fakes read
   `src/lib/confirmed-version.ts`, which takes it from the recorded
   `cli_readiness.json`. Never spell the version in a frontend source.
-- **Screen text does not name a version.** The single exception is the sentence
-  whose subject *is* the difference between the user's CLI and the confirmed one
-  (the unsupported CLI 縮退 band), and it reads `CliReadiness`'s own fields. Write
+- **Screen text does not name a version.** The exception is the sentences whose
+  subject *is* the difference between the user's CLI and the range Atlas hands updates
+  to (the CLI 縮退 of `unsupported` and `tooNew`), and they read `CliReadiness`'s own
+  fields. Write
   "CLI に手段が無い" and leave which version was measured to the doc (doc-11 §8).
 - **A note recording which version a fact was measured on keeps the version
   spelled out.** Do not point it at a constant, and do not fold a file's notes into
@@ -94,11 +95,12 @@ The value itself is decision-7's; these five rules are about its expression.
 - **A doc carrying 実測 statements declares its 実測基準版 once**, right after its
   前提 paragraph, and its body sentences then name no version. Statements about the
   difference between two versions keep both — the declaration does not cover them.
-- **The READMEs name no version.** They say a Backlog CLI is required, that the latest
-  release is fine and no upper bound is fixed, and that Atlas checks at startup and names
-  the version it needs when the reader's is short of it — which is §2's one allowed screen
-  sentence doing the work. A literal there would need editing on every bump while buying
-  the reader nothing: the install command they are given fetches the latest. **decision-27 §7
+- **The READMEs name no version beyond the major number.** They say a Backlog CLI is
+  required, that the latest 1.x release is fine and version 2 is not supported yet, and that
+  Atlas checks at startup and names the range it needs when the reader's is outside it — which
+  is §2's allowed screen sentences doing the work. A `MIN_VERSION` literal there would need
+  editing on every bump while buying the reader nothing: the install command they are given
+  (`backlog.md@1`, and the same in CI's `e2e`) fetches the latest 1.x. **decision-27 §7
   is the source and this bullet is a copy.** It binds the Backlog CLI's version alone — the
   Atlas release named in the READMEs' own Updating (更新) section is a different value, and §7
   does not reach it.

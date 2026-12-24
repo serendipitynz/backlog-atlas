@@ -75,17 +75,20 @@ elevation prompt that opens the installer named its publisher as unknown
 ("Publisher Unknown").
 
 Creating and updating anything needs the **Backlog CLI (`backlog.md`)**, which is not bundled
-with Atlas — install it yourself. The latest release is fine; no upper bound is fixed. Git
-history uses `git` and `gh`.
+with Atlas — install it yourself. The latest 1.x release is fine. Git history uses `git` and `gh`.
 
 ```sh
-npm install -g backlog.md
+npm install -g backlog.md@1
 ```
 
+**Version 2 of the CLI is not supported yet.** Its first command converts a project's files to a
+new format without asking, so with it installed Atlas opens read-only and never runs an update
+through it.
+
 **Atlas starts without it.** Reading never goes through the CLI, so with no `backlog` — or one
-below the version Atlas needs — it opens read-only: every screen renders, and only the
+outside the versions Atlas works with — it opens read-only: every screen renders, and only the
 operations that would write are held back, with the reason stated where the control is. Atlas
-checks the version at startup and names the one it needs when yours is short of it.
+checks the version at startup and names the range it needs when yours is outside it.
 
 **An app started from Finder or the Dock does not always inherit your shell's `PATH`.** If
 Atlas cannot find a tool you know is installed, give its absolute path in **Settings → External
