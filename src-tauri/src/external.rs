@@ -150,8 +150,8 @@ pub struct ExternalProgramReport {
 pub enum ProbeOutcome {
     /// It ran and identified itself. `report` is the first line of its `--version` output, shown as
     /// written rather than parsed: this display says *which program answered*, and every version
-    /// requirement Atlas actually enforces is `backlog`'s, checked by `update::probe` against
-    /// `MIN_VERSION` (decision-7). Parsing a version here would be a second, unenforced opinion.
+    /// requirement Atlas actually enforces is `backlog`'s, checked by `update::probe`
+    /// (decision-7). Parsing a version here would be a second, unenforced opinion.
     Launched { report: String },
     /// It could not be started, or started and failed. This is TASK-156's symptom made visible.
     Failed {

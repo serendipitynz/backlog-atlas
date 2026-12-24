@@ -184,17 +184,32 @@ pub enum ProjectLoad {
 /// this before it offers an edit control: without a supported `backlog`, Atlas is read-only, and
 /// that is a normal degraded mode rather than an error to report after an edit fails.
 ///
-/// `minimum` rides on `Unsupported` alone. It is there for the one sentence that states the
-/// *difference* between the user's CLI and Atlas's 動作確認済み版; no other screen text names a version
-/// (decision-27). Adding it to `Ready` would offer a value the reasons shown there must not use: those
-/// reasons appear while readiness is `Unavailable` too, which the frontend constructs itself and has no
-/// version to fill in, so they name what the CLI cannot do without dating it.
+/// `minimum` and `limit` ride on the two out-of-range states alone. They are there for the sentences
+/// that state the *difference* between the user's CLI and the range Atlas hands updates to; no other
+/// screen text names a version (decision-27). `Unsupported` carries `limit` too: told only a minimum,
+/// that user installs the latest and lands in `TooNew`. Adding them to `Ready` would offer values the
+/// reasons shown there must not use: those reasons appear while readiness is `Unavailable` too, which
+/// the frontend constructs itself and has no version to fill in, so they name what the CLI cannot do
+/// without dating it.
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
 pub enum CliReadiness {
-    Ready { version: String },
-    Unavailable { detail: String },
-    Unsupported { version: String, minimum: String },
+    Ready {
+        version: String,
+    },
+    Unavailable {
+        detail: String,
+    },
+    Unsupported {
+        version: String,
+        minimum: String,
+        limit: String,
+    },
+    TooNew {
+        version: String,
+        minimum: String,
+        limit: String,
+    },
 }
 
 impl From<CliStatus> for CliReadiness {
@@ -207,6 +222,12 @@ impl From<CliStatus> for CliReadiness {
             CliStatus::Unsupported { version } => CliReadiness::Unsupported {
                 version,
                 minimum: update::MIN_VERSION.to_string(),
+                limit: update::DELEGATION_LIMIT.to_string(),
+            },
+            CliStatus::TooNew { version } => CliReadiness::TooNew {
+                version,
+                minimum: update::MIN_VERSION.to_string(),
+                limit: update::DELEGATION_LIMIT.to_string(),
             },
         }
     }
@@ -1984,9 +2005,9 @@ pub fn cli_probe(app: AppHandle) -> CliReadiness {
 ///
 /// **All three, `backlog` included.** The panel answers one question — did this program start — and
 /// it answers it the same way for each. [`cli_probe`] answers a different one that only `backlog`
-/// has: whether the version meets `MIN_VERSION` (decision-7), which is what the 縮退帯 states. The
-/// two never contradict each other because they are not about the same thing: a CLI below the
-/// minimum starts perfectly well, and the panel saying so while the band withholds updates is two
+/// has: whether the version is in the range Atlas hands updates to (decision-7), which is what the
+/// 縮退帯 states. The two never contradict each other because they are not about the same thing: a CLI
+/// outside that range starts perfectly well, and the panel saying so while the band withholds updates is two
 /// true facts, not two answers.
 ///
 /// `backlog`'s row is built from [`SystemBacklog`]'s own resolution rather than from an
@@ -3441,18 +3462,31 @@ labels: []\n\
     }
 
     #[test]
-    fn an_unsupported_cli_degrades_to_read_only() {
-        let readiness: CliReadiness = CliStatus::Unsupported {
-            version: "1.40.0".to_string(),
+    fn an_out_of_range_cli_degrades_to_read_only_and_names_the_range() {
+        let version = "0.0.0".to_string();
+        for (status, state) in [
+            (
+                CliStatus::Unsupported {
+                    version: version.clone(),
+                },
+                "unsupported",
+            ),
+            (CliStatus::TooNew { version }, "tooNew"),
+        ] {
+            let readiness: CliReadiness = status.into();
+            let json =
+                serde_json::to_value(CommandError::UpdatesUnavailable { readiness }).unwrap();
+            assert_eq!(json["kind"], "updatesUnavailable");
+            assert_eq!(json["readiness"]["state"], state);
+            assert_eq!(
+                json["readiness"]["minimum"],
+                update::MIN_VERSION.to_string()
+            );
+            assert_eq!(
+                json["readiness"]["limit"],
+                update::DELEGATION_LIMIT.to_string()
+            );
         }
-        .into();
-        let json = serde_json::to_value(CommandError::UpdatesUnavailable { readiness }).unwrap();
-        assert_eq!(json["kind"], "updatesUnavailable");
-        assert_eq!(json["readiness"]["state"], "unsupported");
-        assert_eq!(
-            json["readiness"]["minimum"],
-            update::MIN_VERSION.to_string()
-        );
     }
 
     #[test]

@@ -316,8 +316,10 @@ export const ja = {
       "（文書・マイルストーン・新規タスクは影響を受けません）。",
     cliChecking: "backlog CLI を確認中です",
     cliUnavailable: "backlog CLI の実行ファイルを解決できません",
-    cliUnsupported: (version: string, minimum: string) =>
-      `backlog CLI ${version} は動作確認範囲外です（必要: ${minimum} 以上）`,
+    cliUnsupported: (version: string, minimum: string, limit: string) =>
+      `backlog CLI ${version} は動作確認範囲外です（必要: ${minimum} 以上 ${limit} 未満）`,
+    cliTooNew: (version: string, minimum: string, limit: string) =>
+      `backlog CLI ${version} は新しすぎて未対応です（必要: ${minimum} 以上 ${limit} 未満）`,
     cliDegradedBand: (summary: string) =>
       `${summary}。作成・更新は発行できません（登録内容の更新は影響を受けません）。`,
     unwatchedBand: (reason: string) => `${reason}（表示が実ファイルより古い可能性があります）。`,
@@ -742,12 +744,14 @@ export const ja = {
       unavailable: (detail: string) =>
         `backlog CLI の実行ファイルを解決できないため更新操作を提供しません（${detail}）`,
       /**
-       * **The one screen sentence that names a version** (decision-27 §2): its subject *is* the
-       * difference between the user's CLI and the confirmed one, and both numbers are read off
-       * `CliReadiness` rather than spelled here.
+       * **This and `tooNew` are the screen sentences that name a version** (decision-27 §2): their
+       * subject *is* the difference between the user's CLI and the range Atlas hands updates to, and
+       * the numbers are read off `CliReadiness` rather than spelled here.
        */
-      unsupported: (version: string, minimum: string) =>
-        `backlog CLI ${version} は動作確認範囲外のため更新操作を提供しません（必要: ${minimum} 以上）`,
+      unsupported: (version: string, minimum: string, limit: string) =>
+        `backlog CLI ${version} は動作確認範囲外のため更新操作を提供しません（必要: ${minimum} 以上 ${limit} 未満）`,
+      tooNew: (version: string, minimum: string, limit: string) =>
+        `backlog CLI ${version} は新しすぎて Atlas が未対応のため更新操作を提供しません（必要: ${minimum} 以上 ${limit} 未満）`,
     },
     /** A CLI failure as the panel states it (doc-5 §5). */
     commandFailed: (what: string, how: string, reloadNote: string, stderr: string) =>

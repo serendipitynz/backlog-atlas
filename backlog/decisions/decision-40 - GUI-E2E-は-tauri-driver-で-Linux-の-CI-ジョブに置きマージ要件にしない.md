@@ -128,6 +128,10 @@ GitHub Actions の windows-latest (Windows 2025) と ubuntu-24.04 の runner ima
    `finally` がまだ無い時点で本物の設定が退避先に取り残されるのを防ぐためである。
 9. **Backlog CLI は `npm install -g backlog.md` で入れ、版を書かない。** README が読者に渡す行が
    これで、decision-27 §7 が版リテラルを置かない理由もこれである。
+   **2026-12-24 改訂（decision-53 §8、TASK-228）**: `npm install -g backlog.md@1` で入れる。Atlas が
+   v2.0.0 以上の CLI へ更新を委ねない間は、版を書かないと対応外の CLI が入り、この経路の編集保存が
+   通らないためである。README が渡す行と同じであることは変わらない。CLI の呼び出しを取り除いたとき
+   （TASK-236）に、この行ごと要らなくなる。
 
 ### 採らなかったもの
 
@@ -176,7 +180,9 @@ GitHub Actions の windows-latest (Windows 2025) と ubuntu-24.04 の runner ima
   依存の再コンパイルは初回だけだが、crate 自身のビルドと `cargo install tauri-driver` は毎回走る。
 - **`npm install -g backlog.md` が版を固定しないので、CLI の非互換な変更はこの job が最初に赤で
   述べる。** 固定より情報が多い側を採った。**AGENTS.md Toolchain の npm 禁止はこの木の lockfile
-  についての規則で、グローバル導入はこの木に何も書かない。**
+  についての規則で、グローバル導入はこの木に何も書かない。** **2026-12-24 改訂（TASK-228）**: 9 の改訂で
+  メジャー番号を固定したので、この job が最初に述べるのは 1.x の中の変更だけになった。v2 以降の変更は
+  この job では分からない。
 - **経路は Linux で最後まで通った** (2026-08-22、本決定を載せた PR の `e2e (ubuntu-24.04)`)。5 段
   すべてが印字され、`✓ 登録 → スイムレーン → タスク詳細 → 編集保存 → 再読込 passed` で終わっている。
   **したがってこの節にもう未測定は無い** — Windows で落ちた地点 (`POST /session`) より先も含めて全部

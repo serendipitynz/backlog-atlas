@@ -123,9 +123,9 @@ describe("画面に置く文 (doc-11 §8)", () => {
   // The second kind decidable from the text alone. Screen text names no 動作確認済み版: the version in
   // 「v1.48.0 の CLI に空集合化の手段がないため」 pointed at the doc's measurement, not at the user's
   // situation, and the same sentence is shown while `CliReadiness` is still `null` — so no version can
-  // be named truthfully there. There is **no legal exception** to scan around: the one sentence that
-  // does carry a version (the unsupported CLI 縮退 band) interpolates `readiness.version` and
-  // `readiness.minimum`, so it spells no literal.
+  // be named truthfully there. There is **no legal exception** to scan around: the sentences that
+  // do carry versions (an out-of-range CLI's 縮退) interpolate `readiness`'s own fields, so they
+  // spell no literal.
   it("names no 動作確認済み版 anywhere a user reads", () => {
     const found: string[] = [];
     for (const path of scanned) {

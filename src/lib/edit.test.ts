@@ -629,12 +629,16 @@ describe("保存区分別の編集可否 (doc-8 §6.5)", () => {
   });
 
   it("対応 CLI が無ければ active でも編集を出さない（doc-5 §5 縮退）", () => {
-    const availability = editAvailability(taskView({}), {
-      state: "unsupported",
-      version: "1.0.0",
-      minimum: CONFIRMED_CLI_VERSION,
-    });
-    expect(availability.state).toBe("unavailable");
+    for (const state of ["unsupported", "tooNew"] as const) {
+      const availability = editAvailability(taskView({}), {
+        state,
+        version: "88.0.0",
+        minimum: CONFIRMED_CLI_VERSION,
+        limit: "77.0.0",
+      });
+      expect(availability.state).toBe("unavailable");
+      expect(availability).toHaveProperty("reason", expect.stringContaining("77.0.0"));
+    }
   });
 });
 
