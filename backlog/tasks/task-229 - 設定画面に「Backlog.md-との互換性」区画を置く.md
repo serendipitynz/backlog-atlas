@@ -1,10 +1,10 @@
 ---
 id: TASK-229
 title: 設定画面に「Backlog.md との互換性」区画を置く
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-23T23:14:06Z'
-updated_date: '2026-12-24T18:32:23Z'
+updated_date: '2026-12-24T21:06:44Z'
 labels:
   - kind:feature
 milestone: m-6
