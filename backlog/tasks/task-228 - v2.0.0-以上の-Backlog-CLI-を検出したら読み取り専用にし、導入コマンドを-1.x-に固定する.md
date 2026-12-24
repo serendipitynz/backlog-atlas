@@ -4,7 +4,7 @@ title: v2.0.0 以上の Backlog CLI を検出したら読み取り専用にし�
 status: In Review
 assignee: []
 created_date: '2026-12-23T23:13:43Z'
-updated_date: '2026-12-24T00:01:33Z'
+updated_date: '2026-12-24T00:09:49Z'
 labels:
   - kind:feature
 milestone: m-6
@@ -28,7 +28,7 @@ README 和英の導入コマンドと、CI の e2e の導入行を `npm install 
 - [x] #1 v2.0.0 以上の CLI を検出すると読み取り専用で起動し、その理由と必要な版の範囲が画面の文で読める
 - [x] #2 v1.54.0 以上 v2.0.0 未満の CLI では今までどおり更新できる
 - [x] #3 README 和英と CI の e2e が 1.x を導入し、AGENTS 和英と decision-27 §7 がそれと一致している
-- [ ] #4 CI の e2e (ubuntu-24.04) が通る
+- [x] #4 CI の e2e (ubuntu-24.04) が通る
 - [x] #5 `pnpm test`・`pnpm run check`・`pnpm run lint` と、Rust 側の `cargo test`・`cargo fmt --check`・`cargo clippy` が通る
 <!-- AC:END -->
 
@@ -41,4 +41,7 @@ README 和英の導入コマンドと、CI の e2e の導入行を `npm install 
 - 2.0.0 のプレリリース版も範囲外にした。版の読み取りが `-beta.1` を落として 2.0.0 として比べる。
 - 確かめたこと: 上限の判定を外すと、境界の試験が 2.0.0 で落ちる。lint・型検査・unit 1405 件・component 163 件・Rust 494 件・`cargo fmt --check`・`cargo clippy` が通った。
 - 確かめていないこと: v2 の CLI を入れた実機の画面は見ていない。画面の文は試験で確かめた。AC #4 は PR の CI の結果で判定する。
+
+- AC #4: PR #186 のコミット 3903669 で、CI の e2e (ubuntu-24.04) が通った（run 51469016898）。
+- レビューの指摘で decision-40 §9 と doc-11 §8 も改めた。どちらも、版を固定しないこと・版を名乗る文が 1 つであることを述べたまま残っていた。
 <!-- SECTION:NOTES:END -->
