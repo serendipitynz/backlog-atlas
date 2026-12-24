@@ -135,6 +135,10 @@ function harness(
       saveFails = next;
     },
     landCli: (value: CliReadiness) => pendingCli.shift()?.(value),
+    landCliAt: (index: number, value: CliReadiness) => {
+      const [resolve] = pendingCli.splice(index, 1);
+      resolve?.(value);
+    },
     landEditor: (value: EditorReadiness) => pendingEditor.shift()?.(value),
     /**
      * Land one probe out of order, by which call issued it. `0` is the oldest still in flight — landing
@@ -350,6 +354,30 @@ describe("起動時の probe", () => {
     const running = h.controller.probeCli();
     h.landCli(READY);
     await running;
+
+    expect(h.state.cli).toEqual(READY);
+  });
+
+  it("設定モーダルが後から始めた probe を、遅れて届いた起動時の答えで上書きしない", async () => {
+    const h = harness();
+    const startup = h.controller.probeCli();
+    const opened = h.controller.refreshCli();
+    h.landCliAt(1, READY);
+    await opened;
+    h.landCliAt(0, { state: "unavailable", detail: "古い答え" });
+    await startup;
+
+    expect(h.state.cli).toEqual(READY);
+  });
+
+  it("問い直す間は前の答えを保つ", async () => {
+    const h = harness();
+    const startup = h.controller.probeCli();
+    h.landCli(READY);
+    await startup;
+
+    void h.controller.refreshCli();
+    await h.settle();
 
     expect(h.state.cli).toEqual(READY);
   });

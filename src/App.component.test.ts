@@ -264,7 +264,8 @@ describe("起動時の設定・workspace・監視の順序", () => {
     answers.cli = { state: "ready", version: CONFIRMED_CLI_VERSION };
     await saveSomethingInSettings(host);
 
-    expect(madeTo("cli_probe")).toHaveLength(2);
+    // 起動時・設定モーダルを開いたとき・保存の後の 3 回。
+    expect(madeTo("cli_probe")).toHaveLength(3);
     expect(host.querySelector('[data-band="cliDegraded"]')).toBeNull();
     // 保存で問い直すのは 3 つとも。外部エディタ（doc-8 §7 起動指定の解決順）と 解決結果の表示
     // （decision-29）は先に入っており、縮退帯だけが落ちていた。
@@ -291,8 +292,11 @@ describe("起動時の設定・workspace・監視の順序", () => {
     // 外部コマンドが 3 つ（各 5 秒上限）、CLI が 1 つ（30 秒上限。doc-5 §5）なので、窓は実時間で開く。
     const host = await startWith([loaded("atlas", [TASK])]);
     // 起動時の probe も同じ fake を通るので、hold は起動を終えてから張る。
+    // 設定モーダルを開いたときの probe が先に 1 つ取るので、そちらは解決済みで渡す。
+    const opened = deferred<void>();
+    opened.resolve();
     const hold = deferred<void>();
-    answers.cliProbeHolds = [hold];
+    answers.cliProbeHolds = [opened, hold];
     await saveSomethingInSettings(host);
 
     // probe は握られたままだが、書き込みは landed しているのでモーダルは下りている。
@@ -309,7 +313,10 @@ describe("起動時の設定・workspace・監視の順序", () => {
     const host = await startWith([loaded("atlas", [TASK])]);
     const first = deferred<void>();
     const second = deferred<void>();
-    answers.cliProbeHolds = [first, second];
+    // 保存の前に設定モーダルを開くたび、その probe が 1 つ取る。そちらは解決済みで渡す。
+    const opened = deferred<void>();
+    opened.resolve();
+    answers.cliProbeHolds = [opened, first, opened, second];
 
     answers.cli = { state: "unavailable", detail: "古い答え" };
     await saveSomethingInSettings(host); // 1 回目: 解決できない、を握ったまま

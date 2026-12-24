@@ -199,11 +199,12 @@
   const overlay = createOverlayController(overlayState, {
     focusOpener: () => menuButton?.focus(),
     onSettingsOpened: () => {
-      // Neither is awaited: the モーダル goes up now, and each answer lands in its 区画 when it arrives.
+      // None is awaited: the モーダル goes up now, and each answer lands in its 区画 when it arrives.
       // Until then 場所を開く holds the previous answer, or says it has not been confirmed on the first
       // open of a run whose startup probe has not returned.
       void settingsCtl.refreshDirectory();
       void settingsCtl.refreshPrograms();
+      void settingsCtl.refreshCli();
     },
   });
   /**
@@ -922,10 +923,10 @@
     // stays 受け取り待ち on the Rust side until the take at the end of startup — so awaiting would only
     // put an IPC round trip in front of the first draw.
     void subscribeTaskLinks();
-    // Probed here and after every settings save, not per edit: it decides whether edit controls are
-    // offered at all (doc-5 §5), and a probe per keystroke-worth of UI would spawn a process for a
-    // question that changes only when アプリ設定 does — which is the save (doc-5 §4 順序 1 is why a save
-    // changes it at all).
+    // Probed here, after every settings save and on opening the 設定モーダル, not per edit: it decides
+    // whether edit controls are offered at all (doc-5 §5), and a probe per keystroke-worth of UI would
+    // spawn a process for an answer that seldom moves — with アプリ設定 (doc-5 §4 順序 1), or with a CLI
+    // replaced outside Atlas.
     await settingsCtl.probeCli();
     // The ledger file's location (doc-3 §2.1). One path resolution, and it cannot change while the app
     // runs, so it is read once here rather than each time the 設定モーダル opens.
